@@ -1,0 +1,39 @@
+/* 日本語の本文では、文の途中で折り返しても行を追いやすくする。 */
+main.content {
+  line-height: 1.9;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+main.content h1,
+main.content h2 {
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+main.content li > p:first-child {
+  margin-bottom: 0.25rem;
+}
+
+.math.display,
+math[display="block"] {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block: 0.35rem;
+}
+
+@media (max-width: 575px) {
+  main.content {
+    font-size: 1rem;
+  }
+
+  main.content h1 {
+    font-size: 1.55rem;
+  }
+
+  main.content h2 {
+    font-size: 1.25rem;
+  }
+}

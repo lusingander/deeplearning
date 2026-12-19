@@ -1,0 +1,24 @@
+project:
+  type: book
+
+book:
+  title: "予測から学ぶ深層学習"
+  chapters:
+    - index.qmd
+    - one-step.qmd
+
+lang: ja
+format:
+  html:
+    theme: cosmo
+    css: reading.css
+    html-math-method: mathml
+    code-copy: true
+    code-overflow: scroll
+    toc-depth: 2
+    toc-expand: true
+    number-depth: 1
+
+execute:
+  daemon: false
+  error: false
