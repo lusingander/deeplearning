@@ -19,22 +19,20 @@
 
 **計算だけ試す場合**は Python 3 があれば十分です。第1章の「Python で試す」にあるコードを `step.py` にコピーし、`python3 step.py` を実行します。学習率を `0.125` から `0.75` に変えると、損失が 2 から 32 に変わります。
 
-**本として読む場合**はリポジトリのルートで次を実行し、表示された URL を開きます。以下は macOS / Linux 向けで、Python 3.12 で動作を確認しています。初回は [Quarto CLI](https://pypi.org/project/quarto-cli/) と Jupyter のダウンロードが必要です。
+**本として読む場合**はリポジトリのルートで次を実行し、表示された URL を開きます。事前に [uv](https://docs.astral.sh/uv/getting-started/installation/) をインストールしてください。
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-quarto preview book
+uv sync --locked
+uv run quarto preview book
 ```
 
-プレビューは Ctrl+C で終了します。セットアップ済みなら `source .venv/bin/activate` と `quarto preview book` だけで開けます。
+`uv sync --locked` は Python 3.12 を必要に応じて取得し、`.venv` に Quarto CLI や Jupyter などを `uv.lock` に記録したバージョンでインストールします。仮想環境の有効化は不要です。プレビューは Ctrl+C で終了し、次回からは `uv run quarto preview book` だけで開けます。
 
-**セルを編集しながら試す場合**は同じ仮想環境で次を実行します。上から順にセルを実行し、最初のセルの `one_step(0.125)` を変えてみてください。
+**セルを編集しながら試す場合**は次を実行します。上から順にセルを実行し、最初のセルの `one_step(0.125)` を変えてみてください。
 
 ```sh
-quarto convert book/one-step.qmd
-jupyter lab book/one-step.ipynb
+uv run quarto convert book/one-step.qmd
+uv run jupyter lab book/one-step.ipynb
 ```
 
 Notebook は実験用のコピーです。Quarto のタブや折りたたみの記法は一部テキストのまま表示されます。再変換で残したい変更を失わないよう、実験は別名で保存し、教材の修正は `.qmd` に反映します。
@@ -42,8 +40,8 @@ Notebook は実験用のコピーです。Quarto のタブや折りたたみの�
 ## 静的 HTML を生成する
 
 ```sh
-quarto render book
-python -m http.server 8000 --bind 127.0.0.1 --directory book/_book
+uv run quarto render book
+uv run python -m http.server 8000 --bind 127.0.0.1 --directory book/_book
 ```
 
 [ローカルの教材](http://127.0.0.1:8000/)を開きます。HTML ファイルを直接開くと、ブラウザによっては目次などの JavaScript が動かないので、上記のように HTTP 経由で確認します。

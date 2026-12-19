@@ -1,3 +1,0 @@
-quarto-cli==1.10.20
-jupyter==1.1.1
-PyYAML==6.0.5
