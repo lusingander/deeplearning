@@ -49,3 +49,14 @@ python -m http.server 8000 --bind 127.0.0.1 --directory book/_book
 [ローカルの教材](http://127.0.0.1:8000/)を開きます。HTML ファイルを直接開くと、ブラウザによっては目次などの JavaScript が動かないので、上記のように HTTP 経由で確認します。
 
 配信に必要なのは生成された `book/_book/` の中身だけです。HTML ではビルド時に計算した結果をタブで比較できます。Python の実行は手元の PC で行います。
+
+## GitHub Actions と公開範囲
+
+[教材のビルドと公開](.github/workflows/book.yml)は、`master` への push とプルリクエストでコードの検算を含むビルドを行います。**通常の push では公開しません。**
+
+個人用に非公開で読みたい場合はローカル配信を使います。GitHub Pages は、リポジトリが非公開でもサイトが外部に公開される場合があります。[GitHub の公開範囲に関する注意事項](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)
+
+公開する場合は、GitHub のリポジトリで次の操作をします。
+
+1. **Settings → Pages** の公開元で **GitHub Actions** を選びます。[GitHub Pages のワークフロー設定](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+2. **Actions → 教材のビルドと公開 → Run workflow** で **GitHub Pages に公開する** にチェックを入れて実行します。ビルドが成功すると、生成物だけが Pages に配信されます。
