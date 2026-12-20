@@ -8,6 +8,7 @@ book:
     - one-step.qmd
     - inputs.qmd
     - gradient-descent.qmd
+    - evaluation.qmd
 
 lang: ja
 format:
