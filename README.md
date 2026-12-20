@@ -58,3 +58,7 @@ uv run python -m http.server 8000 --bind 127.0.0.1 --directory book/_book
 
 1. **Settings → Pages** の公開元で **GitHub Actions** を選びます。[GitHub Pages のワークフロー設定](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 2. **Actions → 教材のビルドと公開 → Run workflow** で **GitHub Pages に公開する** にチェックを入れて実行します。ビルドが成功すると、生成物だけが Pages に配信されます。
+
+### GitHub Actions の依存関係を更新する
+
+[gh-actions-lock](https://github.com/github/gh-actions-lock) を `gh extension install github/gh-actions-lock` で導入します。ワークフローの `uses` を変更したら、リポジトリのルートで `gh actions-lock` を実行し、[actions.lock](.github/workflows/actions.lock) の差分を確認してワークフローと一緒にコミットします。`gh actions-lock --no-fix` でファイルを変更せずに検証できます。
