@@ -167,7 +167,7 @@ show(0.75)
 import matplotlib.pyplot as plt
 
 fig, (ax, curve) = plt.subplots(
-    2, 1, figsize=(4.5, 5), layout="constrained"
+    2, 1, figsize=(3.6, 4.8), layout="constrained"
 )
 ax.plot([0, 2], [0, 6], color="#176c82")
 ax.scatter(f, r, color="#19334d", zorder=3)
@@ -180,12 +180,13 @@ ax.set(xlabel="f", ylabel="r", xticks=[0, 1, 2],
 weights = np.linspace(0, 6, 121)
 curve.plot(weights, [loss(w) for w in weights],
            color="#176c82")
-for w, offset in [(1, (18, 10)), (3, (0, 10)), (4, (-12, 16))]:
+for w, offset in [(1, (16, 10)), (3, (0, 9)), (4, (-10, 19))]:
     curve.scatter(w, loss(w), color="#b5431d", zorder=3)
     curve.annotate(f"({w}, {loss(w)})", (w, loss(w)),
                    xytext=offset, ha="center",
                    textcoords="offset points")
-curve.set(xlabel="w", ylabel="L", ylim=(0, 15))
+curve.set(xlabel="w", ylabel="L", ylim=(0, 15),
+          yticks=[0, 5, 10, 15])
 plt.show()
 ```
 

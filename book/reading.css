@@ -16,6 +16,12 @@ main.content li > p:first-child {
   margin-bottom: 0.25rem;
 }
 
+.cell-output-display figure,
+.cell-output-display img {
+  max-width: 100%;
+  height: auto;
+}
+
 .math.display,
 math[display="block"] {
   display: block;
