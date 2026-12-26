@@ -34,7 +34,8 @@ assert warm[0] < warm[1] < fresh[1] < fresh[8] < .75
 ```
 
 ```{python}
-#| echo: false
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
 #| fig-alt: "日誌の目標0.75に向かう2本の曲線。元の記録から始める方が最初の距離が大きい。"
 fig, ax = plt.subplots(figsize=(4, 2.8), layout="constrained")
 ax.plot(warm, "o-", label="Pretrained", color="#176c82")
