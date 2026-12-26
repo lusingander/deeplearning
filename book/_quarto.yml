@@ -23,6 +23,12 @@ book:
         - bigram.qmd
         - embedding.qmd
         - generation.qmd
+    - part: "第4部　文脈を使う Transformer へ"
+      chapters:
+        - attention.qmd
+        - causal-mask.qmd
+        - transformer.qmd
+        - comparison.qmd
 
 lang: ja
 format:

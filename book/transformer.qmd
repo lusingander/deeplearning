@@ -1,0 +1,125 @@
+# 小さな Transformer を組む
+
+「猫が鳴」の3文字を入れると、各位置について次の文字の候補が11個ずつ返ってくるモデルを組みます。1文字に持たせる特徴は8個です。
+
+[第13章](attention.qmd)のヘッドを二つ並べると、**途中の特徴は16個に増えるでしょうか？** まず、元の8個に結果を足して戻せるように設計してみます。
+
+## 二つのヘッドに分ける
+
+文字の埋め込みと位置の埋め込みはどちらも8成分です。成分同士を足すので、合計も8成分です。これを各ヘッドが別々の重みで読み、Q・K・V を作ります。
+
+1. 1個のヘッドは8成分を受けて、Q・K・V をそれぞれ4成分に変換します。
+2. 3文字なら、各ヘッドで $3\times3$ の重みの表を作り、因果マスクの範囲内で V を混ぜます。各位置に4成分が返ります。
+3. ヘッド二つの結果を横につなぐと $4+4=8$ 成分です。最後に8成分から8成分への線形層を通して、両方の情報を組み合わせます。
+
+この **Multi-Head Attention** では、別々の配分で過去の文字を参照できます。どの配分を覚えるかは、学習で Q・K の重みがどう変わるかによります。
+
+## 元の値に足して戻す
+
+ある位置の特徴を $h$、Attention からの戻りを $m$ とします。次に渡すのは $h+m$ です。入力を足し戻す経路を **残差接続** と呼びます。例えば最初の2成分が $(1,3)$ で、戻りが $(0.2,-0.5)$ なら $(1.2,2.5)$。戻りがゼロの成分は元の値が残ります。
+
+もう一度、今度は各位置の中だけで計算します。[第6章](relu.qmd)と同じ線形層、ReLU、線形層の順で、幅を8から16へ広げて8へ戻します。この部分を **フィードフォワードネットワーク**（FFN）と呼びます。どの位置でも同じ重みを使います。ここでも結果を元の値に足します。
+
+## 各計算の前に値を整える
+
+Attention と FFN に渡す直前に、それぞれ **LayerNorm** で値の大きさを整えます。1文字の特徴の中で平均を引き、分散に小さな値を足したものの平方根で割ります。
+
+仮に2成分だけで $(1,3)$ なら、平均は2、平均との差は $(-1,1)$、その二乗の平均は1です。割り算の後もほぼ $(-1,1)$。最後に成分ごとに学習できる倍率と足し算が入ります。初期値は倍率1、足す値0です。
+
+ここで平均するのは **同じ位置の8成分** です。後ろの文字や、同じバッチの別の文は入りません。正規化した値は枝分かれした計算に渡し、足し戻す側には元の $h$ を残します。
+
+## 1ブロックをコードにする
+
+1回分の Attention と FFN を、正規化と残差接続を含めて1ブロックとします。その後、もう一度正規化してから11文字分のロジットに変えます。
+
+`nn.Module` を継承すると、自分で層を組み合わせられます。`__init__` で学習する層を一度だけ作ります。`net(ids)` と呼ぶたびに、`forward` がそれらを使って順伝播します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+from torch import nn
+
+torch.manual_seed(16)
+torch.set_num_threads(1)
+vocab = "猫犬が鳴く走る眠朝夜。"
+V = len(vocab)
+
+class TinyLM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.token = nn.Embedding(V, 8)
+        self.position = nn.Embedding(5, 8)
+        self.norm1 = nn.LayerNorm(8)
+        self.attn = nn.MultiheadAttention(8, 2, batch_first=True)
+        self.norm2 = nn.LayerNorm(8)
+        self.ff = nn.Sequential(nn.Linear(8, 16), nn.ReLU(),
+                                nn.Linear(16, 8))
+        self.readout = nn.Sequential(nn.LayerNorm(8), nn.Linear(8, V))
+
+    def forward(self, ids):
+        n = ids.size(1)
+        h = self.token(ids) + self.position(torch.arange(n))
+        mask = torch.ones(n, n, dtype=torch.bool).triu(1)
+        a = self.norm1(h)
+        mix, _ = self.attn(a, a, a, attn_mask=mask, need_weights=False)
+        h = h + mix
+        h = h + self.ff(self.norm2(h))
+        return self.readout(h)
+
+net = TinyLM()
+ids = torch.tensor([[0, 2, 3], [0, 2, 7]])  # 猫が鳴、猫が眠
+scores = net(ids)
+print(scores.shape)
+print(sum(p.numel() for p in net.parameters()))
+```
+
+`batch_first=True` で **文の数 × 位置数 × 特徴数** の順にそろえます。`self.attn(a, a, a, ...)` は同じ入力から層の内部で Q・K・V を別々に作ります。`need_weights=False` は混ぜた結果だけを受け取る設定です。ここで使う `attn_mask` の `True` は参照禁止です。[PyTorch の MultiheadAttention](https://docs.pytorch.org/docs/stable/generated/torch.nn.MultiheadAttention.html)
+
+| 通過点 | 形 |
+|:---|:---|
+| 文字 ID | $2\times3$ |
+| 文字と位置を足した後 | $2\times3\times8$ |
+| 各ヘッドの出力 | $2\times3\times4$ |
+| 1回目の残差接続 | $2\times3\times8$ |
+| FFN の内側 | $2\times3\times16$ |
+| 2回目の残差接続 | $2\times3\times8$ |
+| 最後の線形層 | $2\times3\times11$ |
+
+出力の2行目は学習できる数の総数で、**843個** です。例えば最初の文字の表だけで $11\times8=88$ 個あります。位置の表は訓練時の入力の長さに合わせて5行分用意したので、6文字目の位置を渡すことはできません。
+
+::: {.callout-note collapse="true" title="補足　元の Transformer と何が違う？"}
+[原論文の図1と第3.1節](https://arxiv.org/pdf/1706.03762#page=3)では、翻訳元を読むエンコーダーと、翻訳先を順に出すデコーダーを組み合わせています。デコーダーにはエンコーダーの出力を参照する Attention もあります。
+
+今回は一つの列の続きを予測する **デコーダー型** です。別の文を読むエンコーダーと、その出力を参照する部分を省きました。正規化の位置も、原論文の残差を足した後から、ここでは各計算の前に移しています。
+:::
+
+## 全文を渡す場合と途中で切る場合
+
+「猫が鳴」と「猫が眠」の違いは最後だけです。先頭2位置のロジットを全11文字について引き算し、一番大きい絶対値を表示します。次に「猫が」までで入力自体を切って試します。
+
+```{python}
+with torch.no_grad():
+    diff = scores[0, :2] - scores[1, :2]
+    print(diff.abs().max().item())
+    short = net(ids[:1, :2])
+    print(short.shape)
+    torch.testing.assert_close(short, scores[:1, :2])
+```
+
+最大の差はゼロか丸め誤差程度です。後ろを変えても取り除いても、手前の予測が保たれます。学習時に5位置を一度に採点しても、生成時に途中までしか与えなくても、このモデルでは同じ接頭部分から同じ予測を得られます。
+
+::: {.callout-tip collapse="true" title="確認問題　幅8のまま4ヘッドにしたら？"}
+1ヘッドは $8/4=2$ 成分です。各ヘッドの位置同士の表は3行3列のまま、表の枚数が1文あたり4枚になります。連結後は8成分なので残差接続もそのまま使えます。この実装では幅がヘッド数で割り切れる必要があります。
+:::
+
+```{python}
+#| include: false
+assert scores.shape == (2, 3, 11)
+assert sum(p.numel() for p in net.parameters()) == 843
+torch.testing.assert_close(scores[0, :2], scores[1, :2])
+assert not torch.allclose(scores[0, 2], scores[1, 2])
+assert net.ff[0](net.token(ids)).shape == (2, 3, 16)
+```
+
+因果マスクは働きました。ただし、重みはまだ初期値です。最後に[第9章](tokens.qmd)の6文でこの843個を更新し、1文字の表、2文字の MLP と比べます。

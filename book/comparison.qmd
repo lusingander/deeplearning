@@ -1,0 +1,266 @@
+# 小さな言語モデルを学習して比べる
+
+「猫が眠る」の続きを当ててください。練習した文には「猫が眠る夜。」と「犬が眠る朝。」が1本ずつあります。
+
+直前の「眠る」しか見えなければ朝と夜は半々です。文頭まで見えれば、猫のときは夜と答えたくなります。**猫までさかのぼれると、初めての文でも有利でしょうか？**
+
+## 何をそろえて比べるか
+
+[第9章](tokens.qmd)で分けた訓練用6文、検証用2文を使います。語彙は同じ11文字で、最初の1文字は入力として渡します。1文の採点は2文字目から句点までの5か所です。
+
+| モデル | 各位置で使える範囲 |
+|:---|:---|
+| バイグラム | 現在の1文字 |
+| MLP | 現在を含む直近2文字 |
+| Transformer | 文頭から現在までの最大5文字 |
+
+どれも正解の1文字に付けた確率の負の対数を平均します。訓練損失は30か所、検証損失は10か所の平均です。生成では3方式とも最大のロジットの文字を選び、句点が出るか全体が6文字になるまで続けます。
+
+## 5位置をまとめて学習する
+
+前章のモデルに6文を渡すと、出力は **6文 × 5位置 × 11文字**。最初の二つの軸をまとめれば、[第5章](softmax.qmd)のように1行が1件の分類になります。
+
+$$
+(6,5,11)\ \longrightarrow\ (30,11)
+$$
+
+正解も同じ順で30個に並べます。この平均損失を使って一度更新します。MLP と Transformer はともに Adam、学習率0.02で100回更新します。回数表は[第10章](bigram.qmd)のとおり各組に0.1を足し、一度数えたら完成です。
+
+最初のコードはデータとモデルの定義です。この章だけで実行できます。`fit` が二つのネットワークで共通の学習ループです。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+torch.set_num_threads(1)
+train = ["猫が鳴く朝。", "猫が鳴く夜。", "猫が眠る夜。",
+         "犬が走る朝。", "犬が走る夜。", "犬が眠る朝。"]
+valid = ["猫が眠る朝。", "犬が眠る夜。"]
+vocab = "猫犬が鳴く走る眠朝夜。"
+V = len(vocab)
+
+def encode(text):
+    return [vocab.index(c) for c in text]
+
+def pairs(texts):
+    ids = torch.tensor([encode(t) for t in texts])
+    return ids[:, :-1], ids[:, 1:]
+
+x, y = pairs(train)
+vx, vy = pairs(valid)
+
+def bigram(x, y, alpha=0.1):
+    counts = torch.full((V, V), alpha)
+    for i, j in zip(x.flatten(), y.flatten()):
+        counts[i, j] += 1
+    return counts / counts.sum(dim=1, keepdim=True)
+
+def windows(ids):
+    left = F.pad(ids, (1, 0), value=V)
+    return torch.stack([left[:, :-1], ids], dim=-1)
+
+def make_mlp():
+    return nn.Sequential(
+        nn.Embedding(V + 1, 4),
+        nn.Flatten(start_dim=2),
+        nn.Linear(8, 16), nn.ReLU(),
+        nn.Linear(16, V),
+    )
+
+def loss(scores, labels):
+    return F.cross_entropy(scores.reshape(-1, V), labels.flatten())
+
+def fit(model, inputs, steps=100):
+    opt = torch.optim.Adam(model.parameters(), lr=0.02)
+    for _ in range(steps):
+        opt.zero_grad()
+        error = loss(model(inputs), y)
+        error.backward()
+        opt.step()
+
+
+class TinyLM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.token = nn.Embedding(V, 8)
+        self.position = nn.Embedding(5, 8)
+        self.norm1 = nn.LayerNorm(8)
+        self.attn = nn.MultiheadAttention(8, 2, batch_first=True)
+        self.norm2 = nn.LayerNorm(8)
+        self.ff = nn.Sequential(nn.Linear(8, 16), nn.ReLU(),
+                                nn.Linear(16, 8))
+        self.readout = nn.Sequential(nn.LayerNorm(8), nn.Linear(8, V))
+
+    def forward(self, ids):
+        n = ids.size(1)
+        h = self.token(ids) + self.position(torch.arange(n))
+        mask = torch.ones(n, n, dtype=torch.bool).triu(1)
+        a = self.norm1(h)
+        mix, _ = self.attn(a, a, a, attn_mask=mask, need_weights=False)
+        h = h + mix
+        h = h + self.ff(self.norm2(h))
+        return self.readout(h)
+```
+
+## 同じ書き出しから生成する
+
+続くコードで実際に学習します。`complete` は出力の一番後ろから次の文字を選びます。5文字までを入力にして6文字目を作るので、用意した5行の位置埋め込みで足ります。
+
+回数表の値はすでに確率です。共通の採点関数に渡すため、対数を取ってロジットとして扱います。$e^{\log p}=p$ で確率の合計は1なので、softmax に通すと元の確率になります。
+
+```{python}
+#| code-fold: true
+#| code-summary: "学習、採点、生成（定義の後に実行）"
+from time import perf_counter
+
+@torch.no_grad()
+def complete(predict, prefix):
+    while len(prefix) <= 5:
+        ids = torch.tensor([encode(prefix)])
+        i = predict(ids)[0, -1].argmax().item()
+        prefix += vocab[i]
+        if vocab[i] == "。":
+            break
+    return prefix
+
+@torch.no_grad()
+def report(name, predict, seconds):
+    a = loss(predict(x), y).item()
+    b = loss(predict(vx), vy).item()
+    print(name, f"{a:.3f}  {b:.3f}  {seconds * 1000:.1f} ms")
+    for prefix in ["猫が", "犬が", "猫が眠る", "犬が眠る"]:
+        print(complete(predict, prefix))
+
+# 初回の準備を済ませ、練習に使ったモデルは捨てる
+torch.manual_seed(0)
+bigram(x, y)
+fit(make_mlp(), windows(x), steps=1)
+fit(TinyLM(), x, steps=1)
+
+start = perf_counter()
+table = bigram(x, y)
+elapsed = perf_counter() - start
+report("表", lambda ids: table[ids].log(), elapsed)
+
+torch.manual_seed(11)
+mlp = make_mlp()
+inputs = windows(x)
+torch.manual_seed(16)
+tiny = TinyLM()
+
+def train_timed(model, data):
+    start = perf_counter()
+    fit(model, data)
+    elapsed = perf_counter() - start
+    model.eval()
+    return elapsed
+
+elapsed = train_timed(mlp, inputs)
+report("MLP", lambda ids: mlp(windows(ids)), elapsed)
+elapsed = train_timed(tiny, x)
+report("Transformer", tiny, elapsed)
+```
+
+各組の先頭は **モデル名、訓練損失、検証損失、学習にかかったミリ秒** です。続く4行は「猫が」「犬が」「猫が眠る」「犬が眠る」から始めた文です。
+
+最初の2本を見比べましょう。回数表では「が」の次の「鳴」「走」「眠」が同点です。`argmax` は最初に最大値を取る列を選ぶので、どちらも「鳴」になります。MLP と Transformer では、猫で「鳴」、犬で「走」が選ばれました。
+
+次に、後ろの2本です。MLP は同じ「眠る」から同じ続きになります。Transformer は文頭に合わせて「猫が眠る夜。」「犬が眠る朝。」と書き分けました。どちらも訓練用にあった文です。
+
+::: {.callout-note collapse="true" title="補足　計算時間をどう読む？"}
+CPU の計算スレッド数を1にし、初回の準備のために別のモデルで1回更新してから測りました。回数表は表を作る時間、ネットワークは更新方法の準備と100回の更新にかかった時間です。文字の ID 化、モデルの初期化、採点、生成は含みません。
+
+この規模では表は30組を数えるだけです。Transformer は各ヘッドで位置同士の組を扱い、MLP より計算の手順も増えます。表示は1回の実測で、機種やほかの処理で揺れます。長い文での生成速度や、同じ損失に達するまでの時間の比較には使えません。
+:::
+
+## どの1文字で差がついたか
+
+手元での実行例を丸めると次のようになりました。初期値や計算環境で値は変わります。
+
+| モデル | 訓練 | 検証 |
+|:---|---:|---:|
+| 回数表 | 0.621 | 0.611 |
+| MLP | 0.266 | 0.360 |
+| Transformer | 0.223 | 1.187 |
+
+**訓練損失が一番小さいモデルで、検証損失が一番大きくなりました。** 5か所の損失を平均する前に戻ってみます。上の2行が MLP、下の2行が Transformer です。それぞれ猫、犬の順です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "正解の文字ごとに損失を取り出す"
+@torch.no_grad()
+def per_position(model, inputs):
+    logp = model(inputs).log_softmax(dim=-1)
+    rows = torch.arange(2)[:, None]
+    cols = torch.arange(5)
+    return -logp[rows, cols, vy]
+
+for values in [per_position(mlp, windows(vx)), per_position(tiny, vx)]:
+    for row in values:
+        print(" ".join(f"{v:.3f}" for v in row))
+    print()
+```
+
+「猫が眠る朝。」の正解を横に並べると「が・眠・る・朝・。」です。飛び出しているのは **4列目の「朝」**。犬の文でも同じ列の「夜」です。グラフでも2文を位置ごとに平均して比べます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "位置ごとの損失を描く"
+#| fig-alt: "横軸は予測の順番、縦軸は平均損失。2番目は両モデルで約1.1。4番目だけTransformerが約4.8まで伸び、MLPは約0.69。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(3.8, 2.6), layout="constrained")
+steps = torch.arange(1, 6)
+for offset, name, color, values in [
+    (-0.18, "MLP", "#176c82", per_position(mlp, windows(vx))),
+    (0.18, "Transformer", "#b5431d", per_position(tiny, vx)),
+]:
+    ax.bar(steps + offset, values.mean(0), width=0.36,
+           label=name, color=color)
+ax.set(xlabel="Prediction", ylabel="Loss", xticks=steps)
+ax.legend(frameon=False, loc="upper left")
+plt.show()
+```
+
+横軸は予測した順番、縦軸は損失です。4番目の MLP の損失は約0.693。正解の確率に戻すと $e^{-0.693}\approx0.5$ です。Transformer では猫の「朝」に約4.885の損失、確率に戻すと **約0.008** しか残っていません。
+
+訓練文では猫と夜、犬と朝が結び付いていました。検証文はちょうどその組を入れ替えてあります。長い文脈を使い分けた結果、この2文では自信を持って外したのです。
+
+::: {.callout-tip collapse="true" title="確認問題　10か所のうち1か所だけ、正解確率が0.5から0.005になったら？"}
+正解の確率は100分の1です。その1か所の損失は $\log 100\approx4.605$ 増えます。ほかの9か所が同じなら、平均損失は約0.461増えます。少ない例では、1文字の予測が平均を大きく動かします。
+:::
+
+```{python}
+#| include: false
+assert x.shape == y.shape == (6, 5) and vx.shape == vy.shape == (2, 5)
+with torch.no_grad():
+    scores = tiny(vx)
+    for n in range(1, 6):
+        torch.testing.assert_close(tiny(vx[:, :n]), scores[:, :n])
+    errors = per_position(tiny, vx)
+    torch.testing.assert_close(errors.mean(), loss(scores, vy))
+    assert errors.argmax(dim=1).tolist() == [3, 3]
+    assert loss(tiny(x), y) < loss(mlp(windows(x)), y)
+    assert errors.mean() > loss(table[vx].log(), vy) > loss(mlp(windows(vx)), vy)
+    assert complete(tiny, "猫が眠る") == "猫が眠る夜。"
+    assert complete(tiny, "犬が眠る") == "犬が眠る朝。"
+```
+
+## 何を確かめられたか
+
+今回の検証文は2本だけです。しかも、文頭と時刻の関係を入れ替えてあります。学習方法や重みの個数も方式によって違います。この順位を、一般の文章での性能やモデルの規模を大きくしたときの順位に広げることはできません。
+
+次に試すなら、「猫が眠る朝。」も訓練用に1本足して、猫の続きをどう予測するか調べられます。その文はもう未知の文として採点できません。成績を比べるには、[第4章](evaluation.qmd)に戻って別の文を先に取り分けます。
+
+最後に、紙に「猫が」と書いて、次の1文字が出るまでをたどってみてください。
+
+1. 「猫が」を ID の `[0, 2]` に変え、文字と位置の埋め込みを足す。
+2. 各ヘッドで「が」から「猫」と「が」への配分を決め、値を混ぜる。
+3. 残差接続と位置ごとの計算を通し、最後の位置から11個のロジットを読む。
+4. **学習** なら、元の文の次の文字で採点し、勾配を計算して重みを更新する。
+5. **生成** なら、重みを固定し、選んだ文字を末尾に足して1に戻る。
+
+[第1章](one-step.qmd)で2ページ分の予測を直したときも、正解と比べてから重みを動かしました。今なら「猫が鳴く朝。」の最後の句点まで、その手順がどこで使われ、どこからは予測だけで進めるかを自分で追えます。
