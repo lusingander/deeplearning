@@ -75,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
 :   入力に掛けて、その成分が出力にどれだけ効くかを決める数。ここでは1ページあたりの分数。[第1章](one-step.qmd#予測する)
 
 [バイアス]{#term-bias}（bias / 切片）
-:   各入力に重みを掛けて足した後に加える定数。全ての入力がゼロでもこの値が残る。統計での意味は[推定の偏り](#term-estimation-bias)を参照。[第2章](inputs.qmd#時間を三つに分ける)
+:   各入力に重みを掛けて足した後に加える定数。すべての入力がゼロでもこの値が残る。統計での意味は[推定の偏り](#term-estimation-bias)を参照。[第2章](inputs.qmd#時間を三つに分ける)
 
 [パラメータ]{#term-parameter}（parameter）
 :   モデルが持つ調整可能な数。重みとバイアスを合わせて数えると、第2章の予測式には三つある。[第2章](inputs.qmd#時間を三つに分ける)
@@ -169,7 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
 :   モデルの選び方まで決めた後に、初めての記録でどれだけ当たるかを測るために残しておく記録。[第4章](evaluation.qmd#最後の2冊で確かめる)
 
 [汎化]{#term-generalization}（はんか / generalization）
-:   訓練に使わなかった新しい例にも、学習した規則を適用できること。[第4章](evaluation.qmd#本を三つのグループに分ける)
+:   学習に使わなかった新しい例にも、学習した規則を適用できること。[第4章](evaluation.qmd#本を三つのグループに分ける)
 
 [ベースライン]{#term-baseline}（baseline）
 :   改善の大きさを測るための比較相手。例えばどの本にも訓練用の平均時間を答える方法。[第4章](evaluation.qmd#比較相手はいつも同じ時間)
@@ -184,19 +184,19 @@ document.addEventListener("DOMContentLoaded", () => {
 :   検証に回す組を交代し、分割ごとに学習し直して結果を集める方法。[第4章](evaluation.qmd#たまたま選んだ本に左右されないか)
 
 [推定の偏り]{#term-estimation-bias}（バイアス / bias）
-:   訓練データを取り直して予測を平均しても残る、真の平均との系統的なずれ。[予測式の定数項](#term-bias)とは別の意味。[第4章](evaluation.qmd#たまたま選んだ本に左右されないか)
+:   訓練用データを取り直して予測を平均しても残る、真の平均との系統的なずれ。[予測式の定数項](#term-bias)とは別の意味。[第4章](evaluation.qmd#たまたま選んだ本に左右されないか)
 
 [過学習]{#term-overfitting}（かがくしゅう / overfitting）
 :   訓練例に特有の偶然や誤記まで覚え、新しい例に対する成績が悪くなること。[第8章](autograd.qmd#どこで止めるか)
 
 [早期終了]{#term-early-stopping}（そうきしゅうりょう / early stopping）
-:   検証成績の改善が止まったら訓練を切り上げ、成績のよい時点の重みを採用する方法。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
+:   検証成績の改善が止まったら学習を切り上げ、成績のよい時点の重みを採用する方法。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
 
 [正則化]{#term-regularization}（せいそくか / regularization）
 :   重みの大きさに罰則を付けるなど、訓練例に合わせすぎるのを抑える工夫。値の尺度を整える[正規化](#term-normalization)と区別する。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
 
 [Dropout]{#term-dropout}（ドロップアウト）
-:   訓練時に一部の出力をランダムにゼロにし、特定の経路だけに頼りにくくする方法。評価時は無効にする。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
+:   学習時に一部の出力をランダムにゼロにし、特定の経路だけに頼りにくくする方法。評価時は無効にする。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
 
 ## 確率と分類 {#probabilities}
 
@@ -249,7 +249,7 @@ document.addEventListener("DOMContentLoaded", () => {
 :   ある分布での情報量を、その分布自身で平均した値。どの候補が出るかの不確かさを表す。[付録F](information.qmd#entropy)
 
 [交差エントロピー損失]{#term-cross-entropy}（こうさエントロピー / cross-entropy loss）
-:   正解にモデルが割り当てた確率の負の対数を、正解の出現割合で平均した値。[付録F](information.qmd#cross-entropy)
+:   正解の出現割合で予測確率の負の対数を平均した量が交差エントロピー。これを損失として使うときの呼び方。[第5章](softmax.qmd#正解の列を読む) ・ [付録F](information.qmd#cross-entropy)
 
 [KL ダイバージェンス]{#term-kl}（Kullback–Leibler divergence / 相対エントロピー）
 :   交差エントロピーから正解側のエントロピーを引いた値。分布のずれによる余分な平均損失を表す。[付録F](information.qmd#kl)
@@ -440,7 +440,7 @@ document.addEventListener("DOMContentLoaded", () => {
 :   各位置から未来の位置を参照できないようにする制約。次の文字を当てる際に正解が見えるのを防ぐ。[第14章](causal-mask.qmd#右上を隠す)
 
 [パディングマスク]{#term-padding-mask}（padding mask）
-:   長さ合わせの記号を参照先から除く仕組み。訓練時には埋めた位置の正解も損失の集計から除く。[第14章](causal-mask.qmd#長さをそろえたときにも隠す場所がある)
+:   長さ合わせの記号を参照先から除く仕組み。学習時には埋めた位置の正解も損失の集計から除く。[第14章](causal-mask.qmd#長さをそろえたときにも隠す場所がある)
 
 [位置埋め込み]{#term-position}（いちうめこみ / position embedding）
 :   位置ごとに用意するベクトル。ここでは文字の埋め込みに足し、同じ文字でも何番目かを区別する。[第14章](causal-mask.qmd#位置にもベクトルを用意する)
@@ -452,7 +452,7 @@ document.addEventListener("DOMContentLoaded", () => {
 :   位置に応じて Q と K を回転し、内積に位置の差が反映されるようにする方法。[第14章](causal-mask.qmd#位置にもベクトルを用意する)
 
 [Transformer]{#term-transformer}（トランスフォーマー）
-:   Attention と位置ごとの変換を組み合わせたブロックを基本単位にするモデル。ここでは文字ごとに次の文字のスコアを出す。[第15章](transformer.qmd#ブロックをコードにする)
+:   Attention と位置ごとの変換を組み合わせたブロックを基本単位にするモデル。ここでは文字ごとに次の文字のロジットを出す。[第15章](transformer.qmd#ブロックをコードにする)
 
 [Multi-Head Attention]{#term-multi-head}（マルチヘッドアテンション / MHA）
 :   複数組の Q、K、V で別々に配分を計算し、各組の出力をつないで変換する仕組み。各組をヘッドと呼ぶ。[第15章](transformer.qmd#二つのヘッドに分ける)
@@ -554,7 +554,7 @@ document.addEventListener("DOMContentLoaded", () => {
 :   複数の問い合わせヘッドを組に分け、各組で K・V を共有する方式。[B-5](fast-attention.qmd)
 
 [MQA]{#term-mqa}（multi-query attention）
-:   全ての問い合わせヘッドで K と V を1組だけ共有する方式。[B-5](fast-attention.qmd)
+:   すべての問い合わせヘッドで K と V を1組だけ共有する方式。[B-5](fast-attention.qmd)
 
 [MoE]{#term-moe}（mixture of experts / 混合専門家モデル）
 :   複数の変換を用意して、入力ごとに使う変換や配分をルーターで決める仕組み。[B-6](experts.qmd)

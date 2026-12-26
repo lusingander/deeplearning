@@ -71,7 +71,7 @@ assert acc[0][1] < acc[1][1]
 ```{python}
 #| code-fold: true
 #| code-summary: "正解した枚数を並べる"
-#| fig-alt: "訓練では両方が全問正解。位置をずらすと全結合の正解数が落ち、畳み込みは全問正解。"
+#| fig-alt: "訓練用では両方が全問正解。位置をずらすと全結合の正解数が落ち、畳み込みは全問正解。"
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
@@ -91,7 +91,7 @@ plt.show()
 ## 演習
 
 1. 窓を3行3列にすると、出力の縦横とパラメータ数はどうなりますか。
-2. 訓練にも検証にも同じ位置の画像を入れると何が測れませんか。
+2. 訓練用にも検証用にも同じ位置の画像を入れると何が測れませんか。
 
 ::: {.callout-tip collapse="true" title="解答1"}
 1マスずつ動かすと6行6列です。2フィルタとバイアスで $(9+1)\times2=20$ 個です。

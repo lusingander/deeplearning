@@ -45,7 +45,7 @@ np.testing.assert_allclose(answers, 3.5)
 ```{python}
 #| code-fold: true
 #| code-summary: "比較結果を図にする"
-#| fig-alt: "一度に読む幅を1、2、4に変えても出力は全て3.5。"
+#| fig-alt: "一度に読む幅を1、2、4に変えても出力はすべて3.5。"
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
@@ -70,7 +70,7 @@ plt.show()
 | GQA | A | A | B | B |
 | MQA | A | A | A | A |
 
-Grouped-Query Attention はグループで共有し、Multi-Query Attention は全てで1組を共有します。5位置なら K・V は順に160、80、40個です。配分は各 Q で別々に作れます。こちらはモデルの重みの持ち方まで変わるので、学習済みの別々の K・V を単に捨てても同じ出力にはなりません。
+Grouped-Query Attention はグループで共有し、Multi-Query Attention はすべてで1組を共有します。5位置なら K・V は順に160、80、40個です。配分は各 Q で別々に作れます。こちらはモデルの重みの持ち方まで変わるので、学習済みの別々の K・V を単に捨てても同じ出力にはなりません。
 
 ## 演習
 

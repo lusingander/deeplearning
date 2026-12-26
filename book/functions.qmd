@@ -68,7 +68,7 @@ assert dispatch("{}") == dispatch("{") == "形式エラー"
 ```{python}
 #| code-fold: true
 #| code-summary: "比較結果を図にする"
-#| fig-alt: "JSON は4件全て読める。引数の検査を通るのは2件、台帳にあるのは1件。"
+#| fig-alt: "JSON は4件すべて読める。引数の検査を通るのは2件、台帳にあるのは1件。"
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
