@@ -1,0 +1,121 @@
+# 数値をクラスの確率に変える
+
+地図の上の点を A・B・C のどれかに分類します。二人が同じ点を見て、一人は「A が半分くらい」、もう一人は「A がほぼ確実」と答えました。正解は B です。
+
+二人とも外れです。では、**B にも少し見込みを残していた人を、部分点で評価する**にはどうしたらよいでしょうか？
+
+## 座標を三つの数に変える
+
+[第4章](evaluation.qmd)の出力は分数一つでした。今回は選択肢（**クラス**）ごとに一つずつ、合計三つの数を出します。この段階の数を **ロジット** と呼びます。大きいほどそのクラスを推します。
+
+点の横と縦の座標を $x,y$ とします。まずは右に行くほど A、上に行くほど B を推し、C を基準のゼロに置きます。
+
+$$
+(z_A,z_B,z_C)=(wx,y,0)
+$$
+
+例えば $w=1$ なら、点 $(1,0)$ では A、$(0,1)$ では B、$(-1,-1)$ では C が一番です。負の数も出ますし、合計は1とは限りません。
+
+## 合計を1にそろえる
+
+点 $(1,0)$ に戻り、手で割り切れるように $w=\log 2$ とします。ここからの $\log$ は自然対数で、$e$ を何乗するとその数になるかを表します。$e$ は約2.718です。
+
+**softmax** は、まず各ロジットを $e$ の肩に載せます。これでどれも正になります。
+
+$$
+(e^{\log 2},e^0,e^0)=(2,1,1)
+$$
+
+次に一つずつ合計の4で割ります。確率は順に **0.5、0.25、0.25**。一番大きいクラスは変わりません。A に B の2倍の確率を割り当てたこともわかります。
+
+## 正解の列を読む
+
+正解が B なら、真ん中の $p_B=0.25$ を取り出します。正解が一つに決まっているとき、1件の **交差エントロピー損失** は次の値です。
+
+$$
+L=-\log p_B=\log 4\approx1.386
+$$
+
+確率1なら損失は0です。正解の確率が半分になるたびに、損失は $\log 2\approx0.693$ ずつ増えます。A をさらに強く推すと、B のロジットを変えなくても B の取り分が減ります。どれくらい損をするでしょうか？
+
+## Python で3点を分類する
+
+`softmax.py` に保存し、`uv run softmax.py` で実行できます。座標は3行2列、ロジットと確率は **3点 × 3クラス** です。`axis=1` で各行の中を集計し、`keepdims=True` で結果を縦1列に保ちます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+points = np.array([[1, 0], [0, 1], [-1, -1]])
+labels = np.array([1, 1, 2])  # B, B, C
+
+def softmax(z):
+    a = np.exp(z - z.max(axis=1, keepdims=True))
+    return a / a.sum(axis=1, keepdims=True)
+
+def classify(w):
+    x, y = points.T
+    z = np.column_stack([w * x, y, np.zeros_like(y)])
+    p = softmax(z)
+    correct = p[np.arange(len(p)), labels]
+    return p, -np.log(correct)
+
+p, losses = classify(np.log(2))
+print(p.round(3))
+print(p.argmax(axis=1))
+print(losses.round(3))
+```
+
+上から確率の表、予測した列番号、各点の損失です。列番号は A が0、B が1、C が2。`p[np.arange(len(p)), labels]` は各行から **正解の列** を1個ずつ拾います。予測の列を拾うと、間違いを自信満々に答えても損失が小さくなってしまいます。
+
+::: {.callout-note collapse="true" title="補足　指数を取る前に最大値を引くのはなぜ？"}
+全ロジットから同じ数 $m$ を引くと、分子も分母も $e^{-m}$ 倍されて打ち消し合います。最大値を引いておけば、指数を取った後の最大値は1です。大きすぎて表現できない数を作らずに済みます。
+
+極端に小さい確率は丸めでゼロになることがあります。後の学習ではロジットから損失までまとめて計算する関数を使います。
+:::
+
+## 1点目だけを比べる
+
+コード末尾の `classify` に渡す重みを変えます。出力は A・B・C の確率と、正解 B での損失です。
+
+::: {.panel-tabset}
+
+### 重みが log 2
+
+```{python}
+#| echo: false
+print(p[0], round(losses[0], 3))
+```
+
+B には4分の1が残っています。
+
+### 重みが log 6
+
+```{python}
+#| echo: false
+q, other = classify(np.log(6))
+print(q[0], round(other[0], 3))
+```
+
+取り分が $6:1:1$ になり、B は8分の1です。予測は同じ A でも、損失は約0.693増えました。
+
+:::
+
+ここで測れたのはモデルが割り当てた確率です。0.75と答えた点のうち本当に75%が A かどうかは、別の点をたくさん集めて調べる必要があります。
+
+::: {.callout-tip collapse="true" title="確認問題　1点目の正解が A なら、どちらが有利？"}
+正解の列を左端に移します。$-\log 0.5\approx0.693$ に対して $-\log 0.75\approx0.288$。今度は重みが $\log 6$ のほうが損失は小さくなります。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose(p.sum(axis=1), 1)
+np.testing.assert_array_equal(p.argmax(axis=1), [0, 1, 2])
+np.testing.assert_allclose(p[0], [.5, .25, .25])
+np.testing.assert_allclose(q[0], [.75, .125, .125])
+np.testing.assert_allclose([losses[0], other[0]], np.log([4, 8]))
+np.testing.assert_allclose(softmax(np.log(p) + 1000), p)
+```
+
+A と B のロジットが並ぶのは $wx=y$ という直線の上です。次は選択肢を二つに絞り、**どう直線を引いても分けられない4点**を考えます。

@@ -1,0 +1,124 @@
+# 直線では分けられない点を分ける
+
+二つのスイッチがあります。片方だけが入っているときに明かりがつきます。両方を入れると消えます。これを **排他的論理和**（XOR）と呼びます。
+
+横軸 $x$ を左のスイッチ、縦軸 $y$ を右のスイッチとします。入が1、切が0です。正方形の四隅に次の印をつけてみてください。
+
+| $y$ | $x=0$ | $x=1$ |
+|:---|:---:|:---:|
+| 1 | ● 点灯 | ○ 消灯 |
+| 0 | ○ 消灯 | ● 点灯 |
+
+**一本の直線で、黒丸を片側に、白丸を反対側に集められるでしょうか？**
+
+## 計算を二段にする
+
+対角の黒丸を結んだ線分と、白丸を結んだ線分は、どちらも中心を通ります。黒丸の両端が境界の片側なら、その中点も同じ側です。白丸から考えると、同じ中心が反対側にあるはずです。これでは分けられません。
+
+そこで、入力を一度別の二つの数に変えます。重みを掛けて足し、バイアスを加える計算を **線形層** と呼びます。途中の層が **隠れ層**、そこで一つの値を作る単位が **ニューロン** です。
+
+最初の層で、二つのニューロンに逆向きの差を計算させます。
+
+$$
+a_1=x-y,\qquad a_2=y-x
+$$
+
+そのまま次の層で足してみます。片方の重みを半分にし、点灯のロジット $s$ を作ります。消灯のロジットは0で固定し、$s>0$ なら点灯とします。
+
+$$
+s=a_1+0.5a_2-0.25
+$$
+
+代入すると $s=0.5(x-y)-0.25$。結局、境界は $x-y=0.5$ という一本の直線です。例えば $(0,1)$ は $-1+0.5-0.25=-0.75$ で消灯。片方が反応しても、もう片方が打ち消しています。
+
+::: {.callout-note collapse="true" title="補足　もっと多くの線形層を重ねたら？"}
+行ベクトル $X$ を使い、1層目の出力を $XW_1+b_1$ とします。2層目まで計算すると、
+
+$$
+(XW_1+b_1)W_2+b_2
+$$
+
+これは $X(W_1W_2)+(b_1W_2+b_2)$ です。括弧の中を先に計算すれば1層分にまとめられます。何層でもこの操作を繰り返せます。厳密にはバイアスを含む変換をアフィン変換といいます。
+:::
+
+## 負の値だけをゼロにする
+
+二つの層の間に、ニューロンの出力を変換する **活性化関数** を挟みます。ここで使う ReLU は $\max(0,a)$、つまり正の値だけを通す関数です。
+
+$(0,1)$ の差 $(-1,1)$ は $(0,1)$ に変わります。点灯のロジットは $0+0.5-0.25=0.25$。今度は点灯です。残りの3点でも試します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+X = np.array([[0, 0], [1, 0], [0, 1], [1, 1]])
+W = np.array([[1, -1], [-1, 1]])
+v = np.array([1, 0.5])
+
+def predict(points, relu):
+    a = points @ W
+    h = np.maximum(0, a) if relu else a
+    return h, h @ v - 0.25
+
+for relu in [False, True]:
+    h, s = predict(X, relu)
+    print(h)
+    print(s)
+    print((s > 0).astype(int))
+```
+
+`X @ W` の形は **4点 × 2ニューロン**。`W` の1列目が $x-y$、2列目が $y-x$ を作ります。出力は各条件で順に、隠れ層、点灯のロジット、判定です。ReLU を挟むと判定は **0、1、1、0** になりました。
+
+## 境界がどこにできたか
+
+横軸が $x$、縦軸が $y$ です。上段は ReLU を通った各ニューロンの値で、濃いほど大きくなります。下段では青い領域なら点灯、白なら消灯と予測します。丸の塗りは正解です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "境界を描く（最初のコードに続けて実行）"
+#| fig-alt: "上段の二つのニューロンは右下と左上でそれぞれ反応する。下段左の直線では左上を取り逃がす。右では二つの角を別々に切り出す。"
+import matplotlib.pyplot as plt
+
+t = np.linspace(-0.2, 1.2, 141)
+x, y = np.meshgrid(t, t)
+points = np.stack([x, y], axis=-1)
+_, linear = predict(points, False)
+hidden, nonlinear = predict(points, True)
+
+fig, axes = plt.subplots(2, 2, figsize=(3.8, 4.1),
+                         layout="constrained")
+for i, ax in enumerate(axes[0]):
+    ax.contourf(x, y, hidden[:, :, i],
+                levels=np.linspace(0, 1.4, 15), cmap="Blues")
+    ax.set_title(f"h{i+1}")
+for ax, s, title in zip(axes[1], [linear, nonlinear],
+                        ["Linear", "ReLU"]):
+    ax.contourf(x, y, s, levels=[-2, 0, 2],
+                colors=["white", "#a6dce5"])
+    ax.contour(x, y, s, levels=[0], colors="#176c82")
+    ax.set_title(title)
+for ax in axes.flat:
+    ax.set(xlabel="x", ylabel="y", xticks=[0, 1],
+           yticks=[0, 1], aspect="equal")
+    ax.scatter(*X.T, edgecolors="black", zorder=3,
+               c=["white", "black", "black", "white"])
+plt.show()
+```
+
+右下では1個目だけ、左上では2個目だけが働きます。境界は $x-y=0.25$ と $y-x=0.5$ の二本です。スイッチに途中の値はありませんが、図では判断の分かれ目を見るために小数も入力しました。
+
+::: {.callout-tip collapse="true" title="確認問題　2個目の出力の重みを0.5から0.1に下げたら？"}
+$(0,1)$ では $s=0.1-0.25=-0.15$ で消灯に戻ります。ほかの3点では2個目の ReLU の出力がゼロなので、ロジットは変わりません。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose(predict(X, False)[1], [-.25, .25, -.75, -.25])
+h, scores = predict(X, True)
+np.testing.assert_array_equal(h, [[0, 0], [1, 0], [0, 1], [0, 0]])
+np.testing.assert_allclose(scores, [-.25, .75, .25, -.25])
+np.testing.assert_allclose(h @ [1, .1] - .25, [-.25, .75, -.15, -.25])
+```
+
+4点を分けられる重みを今回は手で選びました。学習で見つけるには、最後の損失から、手前の $x-y$ を作る重みまで戻る必要があります。途中に ReLU があっても、傾きをたどれるでしょうか？

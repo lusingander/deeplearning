@@ -1,0 +1,164 @@
+# PyTorch で同じモデルを学習する
+
+[第7章](backprop.qmd)で求めた左上の勾配は約 $-0.321$ でした。帰りの式を一行も書かずに、同じ値が出るでしょうか？
+
+## 順伝播を記録してもらう
+
+PyTorch では、多次元の配列を **テンソル** と呼びます。`requires_grad=True` を付けた重みを使って計算すると、勾配を求めるために必要な操作が記録されます。その記録に沿って微分する仕組みが **自動微分** です。
+
+前章と同じ $(1,0)$ を1点だけ渡します。`x` は **1点 × 2座標**。ロジットも **1点 × 2クラス** で、左が消灯、右が点灯です。正解は列番号の1です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+torch.set_num_threads(1)
+x = torch.tensor([[1., 0.]])
+W = torch.tensor([[1., -1.], [-1., 1.]], requires_grad=True)
+v = torch.tensor([1., 0.5], requires_grad=True)
+b = torch.tensor(-0.25, requires_grad=True)
+
+h = torch.relu(x @ W)
+s = h @ v + b
+scores = torch.stack([torch.zeros_like(s), s], dim=1)
+loss = F.cross_entropy(scores, torch.tensor([1]))
+loss.backward()
+print(round(loss.item(), 4))
+print(W.grad)
+print(v.grad, b.grad)
+```
+
+`F.cross_entropy` には **ロジットを直接** 渡します。ここで softmax と正解の負の対数に相当する計算をまとめて行います。`loss.backward()` が帰り道です。損失は約0.387、`W.grad` の左上は約 $-0.321$。ほかの3か所のゼロも前章と一致しました。
+
+```{python}
+#| include: false
+from math import exp, log
+p = exp(.75) / (1 + exp(.75))
+torch.testing.assert_close(loss, torch.tensor(-log(p)))
+torch.testing.assert_close(W.grad, torch.tensor([[p - 1, 0.], [0., 0.]]))
+torch.testing.assert_close(v.grad, torch.tensor([p - 1, 0.]))
+torch.testing.assert_close(b.grad, torch.tensor(p - 1))
+```
+
+ここまでで変わったのは勾配の記録です。`W` の左上はまだ1。そこから0.1倍の勾配を引いて約1.032にするのは、別の **更新** という操作です。
+
+## 一つだけ違う記録を混ぜる
+
+ここからは手で重みを指定するのをやめて、点を増やします。横と縦が異符号なら点灯、同符号なら消灯です。第6章の正方形の中心を原点に移して、四つの領域に広げた問題です。
+
+各軸に $-0.9,-0.3,0.3,0.9$ を取ると、訓練用は $4\times4=16$ 点です。このうち **$(-0.3,-0.3)$ だけを点灯と記録** します。本来は消灯です。検証用には各軸を別の20通りに区切った400点を取り、すべて元の規則で採点します。
+
+この1件の記録ミスにまで合わせると、その周りの正しい点にどう影響するでしょうか？
+
+## 4点ずつ更新する
+
+一度の更新に使う小分けのデータを **ミニバッチ** と呼びます。今回は順番を固定し、4点ずつの損失を平均します。全16点を一巡する **1エポック** で4回、100エポックなら400回更新します。
+
+`nn.Sequential` は列挙した層を上から順に通します。`nn.Linear(2, width)` は2座標を受け取り、`width` 個の値を返す層です。今度は消灯側の重みとバイアスも学習します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "学習コード（最初のコードに続けて実行）"
+def grid(axis):
+    x = torch.cartesian_prod(axis, axis)
+    y = (x[:, 0] * x[:, 1] < 0).long()
+    return x, y
+
+x, y = grid(torch.tensor([-0.9, -0.3, 0.3, 0.9]))
+y[5] = 1
+vx, vy = grid(torch.linspace(-1, 1, 20))
+
+def experiment(width):
+    torch.manual_seed(8)
+    net = nn.Sequential(nn.Linear(2, width), nn.ReLU(),
+                        nn.Linear(width, 2))
+    opt = torch.optim.SGD(net.parameters(), lr=0.1)
+    history = []
+    for epoch in range(501):
+        if epoch in (0, 20, 50, 100, 200, 500):
+            with torch.no_grad():
+                train = F.cross_entropy(net(x), y)
+                valid = F.cross_entropy(net(vx), vy)
+            history.append((epoch, train.item(), valid.item()))
+        if epoch == 500:
+            break
+        for batch in torch.arange(16).split(4):
+            opt.zero_grad()
+            scores = net(x[batch])
+            loss = F.cross_entropy(scores, y[batch])
+            loss.backward()
+            opt.step()
+    return history
+
+def show(history):
+    for epoch, train, valid in history:
+        print(f"{epoch:3}  {train:.3f}  {valid:.3f}")
+
+narrow = experiment(4)
+wide = experiment(64)
+show(narrow)
+show(wide)
+```
+
+内側のループを読んでみましょう。最初の `zero_grad()` で前回の勾配を消します。続く4行が第2部の要点です。
+
+1. `net(x[batch])` で4点それぞれの **予測** を出す。
+2. `cross_entropy` で正解と比べて **損失** を測る。
+3. `backward()` で全層の **勾配** を求める。
+4. `step()` で **重みとバイアスを更新** する。ここで使う SGD は各パラメータから学習率0.1倍の勾配を引きます。
+
+`torch.no_grad()` の中では逆伝播用の記録を休みます。検証の結果は表示に使い、更新の4行には渡しません。
+
+## どこで止めるか
+
+上の出力は最初の6行が幅4、次の6行が幅64です。左からエポック、訓練損失、検証損失です。二つの時点を抜き出します。
+
+::: {.panel-tabset}
+
+### 幅4
+
+```{python}
+#| echo: false
+show([narrow[3], narrow[-1]])
+```
+
+100周から500周まで、どちらも少しずつ下がります。
+
+### 幅64
+
+```{python}
+#| echo: false
+show([wide[3], wide[-1]])
+```
+
+訓練用では0.073から0.008付近まで下がる間に、検証用では0.267から0.367付近まで上がりました。二つの時点から選ぶなら、100周で止めたいところです。
+
+:::
+
+学習を進めて訓練データに合うほど、未知の点での成績が悪くなる **過学習** が見えます。幅64の500周目でも、幅4の500周目より検証損失は小さいことにも注目してください。「幅が広いといつも不利」とは言えません。
+
+::: {.callout-note collapse="true" title="補足　この比較からどこまで言える？"}
+幅を変えると重みの個数が変わり、同じ乱数シードでも初期値の並びは異なります。これは一つの初期化と点の順番での例です。記録ミスの影響だけを調べるなら、幅を固定し、`y[5] = 1` の行を外して再実行します。
+
+また、止める時点を選ぶのに使った400点は検証用です。選んだ後の成績を報告するには、[第4章](evaluation.qmd)のように別のテスト用の点を用意します。
+:::
+
+::: {.callout-tip collapse="true" title="確認問題　8点ずつにして100周すると何回更新する？"}
+$16/8=2$ 回を100周で、200回です。同じ周回数でも、更新回数は半分になります。1回の勾配に使う点も増えるので、先ほどの200回目と同じ重みになる保証はありません。
+:::
+
+```{python}
+#| include: false
+torch.testing.assert_close(x[5], torch.tensor([-.3, -.3]))
+assert len(vy) == 400 and y[5] == 1
+assert narrow[-1][2] < narrow[3][2]
+assert wide[-1][1] < wide[3][1] and wide[-1][2] > wide[3][2]
+assert wide[-1][2] < narrow[-1][2]
+```
+
+## 第2部のまとめ
+
+座標を受け取ってクラスの数だけロジットを出せば、正解の列を使って学習できました。では、列の名前が「消灯・点灯」から「猫・犬・が・鳴・走……」に変わったらどうでしょう。第3部では、文章そのものから入力と正解の組を作ります。

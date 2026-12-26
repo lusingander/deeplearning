@@ -5,10 +5,18 @@ book:
   title: "予測から学ぶ深層学習"
   chapters:
     - index.qmd
-    - one-step.qmd
-    - inputs.qmd
-    - gradient-descent.qmd
-    - evaluation.qmd
+    - part: "第1部　予測が外れたら、何を変える？"
+      chapters:
+        - one-step.qmd
+        - inputs.qmd
+        - gradient-descent.qmd
+        - evaluation.qmd
+    - part: "第2部　ニューロンを重ねると何が変わる？"
+      chapters:
+        - softmax.qmd
+        - relu.qmd
+        - backprop.qmd
+        - autograd.qmd
 
 lang: ja
 format:
