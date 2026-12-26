@@ -1,0 +1,153 @@
+# 複数の文字をベクトルで扱う
+
+「猫が」と「犬が」を区別したいので、今度は2文字を使います。ところが ID を足すと、「猫が」も「が猫」も $0+2=2$ です。**どちらが先に来たかを残すには、どう並べたらよいでしょうか？**
+
+## 番号で行を引く
+
+文字ごとに数をいくつか持たせます。この数の並びを **ベクトル**、ID からベクトルへの対応を **埋め込み** と呼びます。まずは説明用に、2個ずつ数を決めました。
+
+| ID | 文字 | 1個目 | 2個目 |
+|---:|:---:|---:|---:|
+| 0 | 猫 | 1 | 0 |
+| 1 | 犬 | 0 | 1 |
+| 2 | が | 2 | 3 |
+
+「猫が」なら0行目と2行目を引き、横につなげて $(1,0,2,3)$。「が猫」なら $(2,3,1,0)$ です。先頭の値だけに重み1を掛けて、残りを無視するニューロンでも区別できます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+
+E = torch.tensor([[1, 0], [0, 1], [2, 3]])
+ids = torch.tensor([[0, 2], [2, 0]])
+print(E[ids].shape)
+print(E[ids].flatten(start_dim=1))
+```
+
+`E[ids]` は **2組 × 2文字 × 2成分**。後ろの二つの軸だけをまとめると、1組につき4個の数が並びます。
+
+## 先頭に何を置くか
+
+[第9章](tokens.qmd)と同じ位置を全部採点したいので、最初の1文字しかないときには、左を文頭専用の印で埋めます。ここでは記号「□」で表し、ID は語彙の末尾の次、11です。
+
+| 2文字の入力 | 正解 |
+|:---:|:---:|
+| □猫 | が |
+| 猫が | 鳴 |
+| が鳴 | く |
+| 鳴く | 朝 |
+| く朝 | 。 |
+
+「□」は正解にならないので、入力用の表だけを1行増やします。出力は **11クラス** のままです。
+
+## 埋め込みも学習する
+
+今度は1文字に4個の数を使います。`nn.Embedding` は **12行 × 4列** の表を内部に持ちます。先ほど手で決めた表に代わって、ランダムな値から始め、損失を使ってほかの重みと一緒に更新します。
+
+最初の6文では、各位置に2文字分を並べると形は `(6, 5, 2, 4)` です。`Flatten(start_dim=2)` は先頭の文と位置を残して `(6, 5, 8)` にします。続く全結合層で8個を16個に増やし、ReLU を挟んで11個のロジットに変えます。この多層のネットワークを **MLP** と呼びます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "2文字で学習するコード（単独で実行できます）"
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+torch.set_num_threads(1)
+train = ["猫が鳴く朝。", "猫が鳴く夜。", "猫が眠る夜。",
+         "犬が走る朝。", "犬が走る夜。", "犬が眠る朝。"]
+valid = ["猫が眠る朝。", "犬が眠る夜。"]
+vocab = "猫犬が鳴く走る眠朝夜。"
+V = len(vocab)
+
+def encode(text):
+    return [vocab.index(c) for c in text]
+
+def pairs(texts):
+    ids = torch.tensor([encode(t) for t in texts])
+    return ids[:, :-1], ids[:, 1:]
+
+x, y = pairs(train)
+vx, vy = pairs(valid)
+
+def windows(ids):
+    left = F.pad(ids, (1, 0), value=V)
+    return torch.stack([left[:, :-1], ids], dim=-1)
+
+def make_mlp():
+    return nn.Sequential(
+        nn.Embedding(V + 1, 4),
+        nn.Flatten(start_dim=2),
+        nn.Linear(8, 16), nn.ReLU(),
+        nn.Linear(16, V),
+    )
+
+def loss(scores, labels):
+    return F.cross_entropy(scores.reshape(-1, V), labels.flatten())
+
+def fit(model, inputs, steps=100):
+    opt = torch.optim.Adam(model.parameters(), lr=0.02)
+    for _ in range(steps):
+        opt.zero_grad()
+        error = loss(model(inputs), y)
+        error.backward()
+        opt.step()
+
+torch.manual_seed(11)
+mlp = make_mlp()
+fit(mlp, windows(x))
+
+with torch.no_grad():
+    scores = mlp(windows(vx))
+    p = scores.softmax(dim=-1)
+    for row in p[:, 1, :]:
+        print([round(row[i].item(), 3) for i in encode("鳴走眠")])
+    print(round(loss(mlp(windows(x)), y).item(), 4))
+    print(round(loss(scores, vy).item(), 4))
+```
+
+`windows` は左端に印を足した列と元の列を重ねます。例えば `windows(vx)[0, 1]` は「猫が」の `[0, 2]` です。`loss` では文と位置をまとめ、1行11列の分類を訓練時は30件、検証時は10件並べます。
+
+[第8章](autograd.qmd)から、今回は6文をまとめて一度に使い、更新には Adam を使うようにしました。Adam は過去の勾配とその二乗の移動平均を使って、重みごとに更新の大きさを調整します。予測、損失、逆伝播、更新の順は同じです。
+
+## 猫と犬で答えは変わったか
+
+最初の2行は「鳴・走・眠」の確率です。「猫が」では「鳴」が、「犬が」では「走」が約3分の2を占めます。前章では同じだった行が分かれました。ただし、検証用の正解は両方とも **「眠」** です。
+
+後ろの2行は訓練損失と検証損失です。検証用の10か所で、前章と同じく1か所あたりの平均を比べます。
+
+| モデル | 検証損失の目安 |
+|:---|---:|
+| 1文字の回数表（各組に0.1加算） | 0.611 |
+| 2文字の MLP | 0.360 |
+
+**差を全部、窓が広がった効果と考えてよいでしょうか？** 「眠」の確率に限ると、0.296から約0.33への変化です。次の出力で、残りの位置も見てみましょう。
+
+```{python}
+print(p[0, torch.arange(5), vy[0]].numpy().round(3))
+```
+
+「猫が眠る朝。」の正解確率です。「猫」の次の「が」や「眠」の次の「る」に、ほぼ1を割り当てています。回数表では未観測の組にも少しずつ確率を残していました。この配り方の差も成績に含まれます。
+
+::: {.callout-note collapse="true" title="補足　足し算をしない回数表と比べる"}
+検証用の全ての組が訓練用にある今回は、足し算をしない場合も手で採点できます。各文の正解確率は順に $1,1/3,1,1/2,1$。平均損失は $(\log 3+\log 2)/5\approx0.358$ で、MLP とほぼ同じです。
+
+猫と犬の区別を覚えたことと、今回の検証文で有利になることは別です。窓の幅だけの効果を詳しく調べるには、同じ方法で学習した1文字と2文字のモデルも比べます。
+:::
+
+::: {.callout-tip collapse="true" title="確認問題　埋め込みを1文字6成分にしたら？"}
+2文字で12成分です。`nn.Embedding(V + 1, 6)` と `nn.Linear(12, 16)` に直します。語彙は変わらないので、出力層は `nn.Linear(16, V)` のままです。
+:::
+
+```{python}
+#| include: false
+assert windows(x).shape == (6, 5, 2)
+assert windows(x)[0].tolist() == [[11, 0], [0, 2], [2, 3], [3, 4], [4, 8]]
+assert scores.shape == (2, 5, 11)
+assert p[:, 1].argmax(-1).tolist() == encode("鳴走")
+torch.testing.assert_close(p[0, 3], p[1, 3])
+assert .32 < loss(scores, vy).item() < .41
+```
+
+「猫が」の次に「鳴」を選んだら、次の窓は「が鳴」です。ここから先は、正解の列がなくても続けられそうです。

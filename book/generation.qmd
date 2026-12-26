@@ -1,0 +1,187 @@
+# 予測を繰り返して文を作る
+
+「猫が」まで入力しました。次の確率は「鳴」が約3分の2、「眠」が約3分の1です。
+
+ここで「鳴」を選ぶと、[第11章](embedding.qmd)の検証文「猫が眠る朝。」とは早くも違ってしまいます。**その次にモデルに見せるのは「が眠」と「が鳴」のどちらでしょうか？**
+
+## 正解を渡すのはいつか
+
+検証なら、次の位置でも元の文を使います。生成なら、選んだ「鳴」を末尾に足します。
+
+| 手順 | 検証の窓 | 生成の窓の一例 |
+|:---|:---:|:---:|
+| 最初 | 猫が | 猫が |
+| 1文字後 | が眠 | が鳴 |
+| 2文字後 | 眠る | 鳴く |
+
+学習中も、ここでは検証と同じように正解の文から窓を作りました。違いは、学習ではその後に勾配を求めて重みを更新することです。**生成で書き換えるのは文のほう**です。
+
+## まず一番大きいものを選ぶ
+
+前章と同じ設定で学習を一度だけ行います。すでに前章のコードを実行した人は次の折りたたみを飛ばせます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード（第11章の学習を再現）"
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+torch.set_num_threads(1)
+train = ["猫が鳴く朝。", "猫が鳴く夜。", "猫が眠る夜。",
+         "犬が走る朝。", "犬が走る夜。", "犬が眠る朝。"]
+valid = ["猫が眠る朝。", "犬が眠る夜。"]
+vocab = "猫犬が鳴く走る眠朝夜。"
+V = len(vocab)
+
+def encode(text):
+    return [vocab.index(c) for c in text]
+
+def pairs(texts):
+    ids = torch.tensor([encode(t) for t in texts])
+    return ids[:, :-1], ids[:, 1:]
+
+x, y = pairs(train)
+vx, vy = pairs(valid)
+
+def windows(ids):
+    left = F.pad(ids, (1, 0), value=V)
+    return torch.stack([left[:, :-1], ids], dim=-1)
+
+def make_mlp():
+    return nn.Sequential(
+        nn.Embedding(V + 1, 4),
+        nn.Flatten(start_dim=2),
+        nn.Linear(8, 16), nn.ReLU(),
+        nn.Linear(16, V),
+    )
+
+def loss(scores, labels):
+    return F.cross_entropy(scores.reshape(-1, V), labels.flatten())
+
+def fit(model, inputs, steps=100):
+    opt = torch.optim.Adam(model.parameters(), lr=0.02)
+    for _ in range(steps):
+        opt.zero_grad()
+        error = loss(model(inputs), y)
+        error.backward()
+        opt.step()
+
+torch.manual_seed(11)
+mlp = make_mlp()
+fit(mlp, windows(x))
+```
+
+ロジットが最大の文字を毎回選ぶ方法を **貪欲法** といいます。一手先で一番大きい候補を選びます。文全体の確率が最大になるとは限りません。
+
+一方、確率に従って抽選することを **サンプリング** と呼びます。次のコードでは `temperature=0` を貪欲法に切り替える合図に使います。`[0, -1]` で1文目の最後の位置だけを取り出します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "続きを作るコード（学習の後に実行）"
+@torch.no_grad()
+def generate(prefix, temperature, seed=12):
+    rng = torch.Generator().manual_seed(seed)
+    for _ in range(6):
+        ids = torch.tensor([encode(prefix)])
+        z = mlp(windows(ids))[0, -1]
+        if temperature == 0:
+            i = z.argmax().item()
+        else:
+            p = (z / temperature).softmax(dim=0)
+            i = torch.multinomial(p, 1, generator=rng).item()
+        prefix += vocab[i]
+        if vocab[i] == "。":
+            break
+    return prefix
+
+print(generate("猫が", 0))
+print(generate("犬が", 0))
+```
+
+最初の文は「猫が鳴く」、次は「犬が走る」と続きます。句点を選んだら終了です。出ないまま繰り返す可能性もあるので、追加は最大6文字にしました。`@torch.no_grad()` はこの関数全体で勾配の記録を休む指定です。
+
+## 抽選の偏りを変える
+
+正の数 $T$ でロジットを割ってから softmax に渡します。この $T$ を **温度** と呼びます。例えば2候補のロジットが $(\log 2,0)$ なら、指数を取った後の比は次のとおりです。
+
+| 温度 | 比 | 先頭の確率 |
+|:---:|:---:|---:|
+| 0.5 | $4:1$ | 0.800 |
+| 1 | $2:1$ | 0.667 |
+| 2 | $\sqrt{2}:1$ | 約0.586 |
+
+0.5で割ると差が2倍になり、もとの比が二乗されます。温度を上げると、小さかった候補にも当たりやすくなります。実際の11候補で「鳴」と「眠」にどれだけ残るかも見てみましょう。
+
+```{python}
+#| code-fold: true
+#| code-summary: "温度ごとの確率と生成例を比べる"
+with torch.no_grad():
+    z = mlp(windows(vx[:1, :2]))[0, -1]
+
+def sample(t):
+    p = (z / t).softmax(dim=0)
+    print([round(p[i].item(), 3) for i in encode("鳴眠")])
+    for seed in range(12, 15):
+        print(generate("猫が", t, seed))
+
+sample(0.5)
+sample(1)
+sample(4)
+```
+
+上から温度0.5、1、4です。各組の先頭は「鳴・眠」の確率、続く3行は乱数の種を12、13、14とした生成例です。タブでは同じ種の最初の1本を抜き出します。
+
+::: {.panel-tabset}
+
+### 0.5
+
+```{python}
+#| echo: false
+print(generate("猫が", 0.5))
+```
+
+「鳴」に約8割が集まります。それでも、毎回「鳴」に決まるわけではありません。
+
+### 1
+
+```{python}
+#| echo: false
+print(generate("猫が", 1))
+```
+
+学習したモデルの確率をそのまま使います。確率が変わっても、同じ文字が当たることがあります。
+
+### 4
+
+```{python}
+#| echo: false
+print(generate("猫が", 4))
+```
+
+「鳴」「眠」以外も選びやすくなります。訓練用になかった並びが出たら、そこから先は見慣れない窓を使って予測を続けることになります。
+
+:::
+
+乱数の種をそろえると手元で比較を繰り返せます。実行環境によって抽選結果や、ほぼ同点の「朝」と「夜」の順位が変わることがあります。数本の例から、読みやすい文ができる割合まではわかりません。
+
+::: {.callout-tip collapse="true" title="確認問題　毎回最大の文字を選ぶ場合、先に温度2で割ると？"}
+正の数で全ロジットを割っても大小関係は変わりません。同点の扱いが同じなら、貪欲法の選択も同じです。ゼロで割ることはできないので、コードではゼロのときに別の処理に分けています。
+:::
+
+```{python}
+#| include: false
+before = [p.detach().clone() for p in mlp.parameters()]
+assert generate("猫が", 0).startswith("猫が鳴く")
+assert generate("犬が", 0).startswith("犬が走る")
+assert generate("猫が", 1) == generate("猫が", 1)
+assert (z / .5).softmax(0).max() > z.softmax(0).max() > (z / 4).softmax(0).max()
+for old, new in zip(before, mlp.parameters()):
+    torch.testing.assert_close(old, new)
+```
+
+## 第3部のまとめ
+
+文字の ID は正解の列番号でもありました。11文字から選ぶために11個のロジットを作り、選んだ列を文字に戻して次の入力にしました。
+
+ところで、「猫が眠る」と「犬が眠る」のどちらも最後の2文字は「眠る」です。今のモデルには、もう猫と犬の区別がつきません。次は必要な位置までさかのぼって、文字の情報を混ぜる計算を作ります。

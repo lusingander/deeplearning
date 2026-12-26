@@ -1,0 +1,126 @@
+# 直前の1文字だけで予測する
+
+「猫が」の後には「鳴」が、「犬が」の後には「走」が多そうです。ところが、手元には **最後の1文字だけ** が見える窓しかありません。窓に「が」が見えたら、何と答えますか？
+
+## 隣同士を数える
+
+隣り合う二つのトークンの組を **バイグラム** と呼びます。[第9章](tokens.qmd)の訓練用6文から「が」の右隣を拾います。
+
+| 文の始まり | 鳴 | 走 | 眠 |
+|:---|---:|---:|---:|
+| 猫が | 2 | 0 | 1 |
+| 犬が | 0 | 2 | 1 |
+| 合計 | 2 | 2 | 2 |
+
+最後しか見えないと、使えるのは合計の行です。6回のうち各2回なので、「鳴」「走」「眠」にそれぞれ $2/6=1/3$ を割り当てます。他の8文字はゼロです。
+
+## 見たことのない組に少し残す
+
+もし「が」の次に「朝」が来たら、正解の確率がゼロです。負の対数を取った損失は無限大になってしまいます。そこで、全ての組にあらかじめ0.1回ずつ足します。これを **加算スムージング** と呼びます。
+
+語彙は11文字です。「が」の行の合計は $6+11\times0.1=7.1$ になります。
+
+- 「鳴」の確率は $2.1/7.1\approx0.296$。
+- 「朝」の確率は $0.1/7.1\approx0.014$。
+
+未知の組に確率を残した分、観測した組の取り分は減りました。
+
+## Python で確率表を作る
+
+表の形は **直前の文字11通り × 次の文字11通り** です。`x` と `y` を同じ順で平らにすると、30組を順に数えられます。`counts[i, j]` は「ID が `i` の次に `j` が来た回数」に、先ほどの0.1を加えた値です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+
+torch.set_num_threads(1)
+train = ["猫が鳴く朝。", "猫が鳴く夜。", "猫が眠る夜。",
+         "犬が走る朝。", "犬が走る夜。", "犬が眠る朝。"]
+valid = ["猫が眠る朝。", "犬が眠る夜。"]
+vocab = "猫犬が鳴く走る眠朝夜。"
+V = len(vocab)
+
+def encode(text):
+    return [vocab.index(c) for c in text]
+
+def pairs(texts):
+    ids = torch.tensor([encode(t) for t in texts])
+    return ids[:, :-1], ids[:, 1:]
+
+x, y = pairs(train)
+vx, vy = pairs(valid)
+
+def bigram(x, y, alpha=0.1):
+    counts = torch.full((V, V), alpha)
+    for i, j in zip(x.flatten(), y.flatten()):
+        counts[i, j] += 1
+    return counts / counts.sum(dim=1, keepdim=True)
+
+table = bigram(x, y)
+
+def predict(prefix):
+    return table[encode(prefix)[-1]]
+
+def evaluate(probs):
+    correct = probs[vx, vy]
+    return -correct.log().mean().item()
+
+for text in ["猫が", "犬が"]:
+    p = predict(text)
+    print(text, *[round(p[i].item(), 3) for i in encode("鳴走眠朝")])
+print(table[vx, vy][0].numpy().round(3))
+print(round(evaluate(table), 4))
+```
+
+最初の2行は順に「鳴・走・眠・朝」の確率です。`predict` は末尾の ID で行を選ぶので、**猫でも犬でも11文字分すべて同じ答え** になります。表を作るのに勾配降下法は使っていません。回数から直接、予測に必要な値を決めました。
+
+## 10か所で採点する
+
+3行目は検証用の「猫が眠る朝。」で、正解の「が・眠・る・朝・。」に与えた確率です。例えば最初の「猫」の後には3回とも「が」が来たので $3.1/4.1\approx0.756$ です。
+
+`table[vx, vy]` は **2文 × 5位置** の正解確率を取り出します。各要素の負の対数を取ってから10個の平均を計算したのが、最終行の **約0.611** です。平均確率の対数とは違う点に注意してください。
+
+## 足す量だけを変えてみる
+
+`bigram` の3番目の引数が各組に足す回数です。検証用の文は変えません。
+
+::: {.panel-tabset}
+
+### 0.1回
+
+```{python}
+#| echo: false
+print(round(evaluate(table), 4))
+```
+
+第11章以降で使う比較の基準です。
+
+### 1回
+
+```{python}
+print(round(evaluate(bigram(x, y, 1.0)), 4))
+```
+
+損失は約1.463まで上がりました。例えば「猫」の行では実際の3回に合計11回分を足すため、「が」の確率は $4/14$ にまで下がります。
+
+:::
+
+実は今回、検証文の隣り合う組はどれも訓練用に登場します。文が新しくても、短く切ってみれば知っている組ばかりです。これが、見ていない組に多くを残すほど不利になった理由です。
+
+::: {.callout-tip collapse="true" title="確認問題　0.1回ずつ足すと「。」の行はどうなる？"}
+句点で文を切ったので、そこから始まる組は0件です。どの列も $0.1/1.1=1/11$ になります。足す量を完全にゼロにするとこの行は $0/0$ になるので、未観測の行の扱いを別に決める必要があります。
+:::
+
+```{python}
+#| include: false
+torch.testing.assert_close(table.sum(1), torch.ones(V))
+torch.testing.assert_close(predict("猫が"), predict("犬が"))
+torch.testing.assert_close(predict("猫が")[encode("鳴走眠朝")],
+                           torch.tensor([2.1, 2.1, 2.1, .1]) / 7.1)
+torch.testing.assert_close(table[-1], torch.full((V,), 1 / V))
+assert abs(evaluate(table) - .610819) < 1e-5
+assert abs(evaluate(bigram(x, y, 1.)) - 1.46318) < 1e-5
+```
+
+冒頭の表の上2行を使えるように、次は窓をもう1文字だけ左に広げます。入力の組が増えたとき、第2部のニューラルネットワークをどう使えるでしょうか？

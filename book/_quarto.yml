@@ -17,6 +17,12 @@ book:
         - relu.qmd
         - backprop.qmd
         - autograd.qmd
+    - part: "第3部　文章の続きを予測する"
+      chapters:
+        - tokens.qmd
+        - bigram.qmd
+        - embedding.qmd
+        - generation.qmd
 
 lang: ja
 format:
