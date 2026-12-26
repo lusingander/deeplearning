@@ -44,6 +44,14 @@ book:
         - kv-cache.qmd
         - fast-attention.qmd
         - experts.qmd
+    - part: "発展編C　言語モデルを活用する"
+      chapters:
+        - retrieval.qmd
+        - vector-index.qmd
+        - rag.qmd
+        - functions.qmd
+        - agent.qmd
+        - grounding.qmd
   appendices:
     - symbols.qmd
     - linear-algebra.qmd

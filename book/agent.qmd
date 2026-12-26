@@ -1,0 +1,95 @@
+# C-5　結果を見て次の一手を決める {.unnumbered}
+
+「日曜に『猫の一日』を借りられそうですか？」。本に空きがあっても、置いてある分館が閉まっていては困ります。**どの館を調べるかは、蔵書検索の結果を見てから決まります。**
+
+## 1回の関数呼び出しからループへ
+
+[C-4](functions.qmd)の検索結果に所蔵館を追加します。この章では別の日に照会し、本は在庫ありとします。目標を受け取って行動を選び、得られた観測を次の行動に使う仕組みを、ここではエージェントと呼びます。
+
+| 手順 | すでにわかること | 次にすること |
+|:---|:---|:---|
+| 0 | 書名、曜日 | 所蔵館と在庫を照会 |
+| 1 | 東館に在庫あり | 東館の日曜の開館を照会 |
+| 2 | 東館は開館 | 結果と注意点を返す |
+
+書名と曜日は最初から持っている情報です。途中で所蔵館と開館状況が加わります。次の判断に渡すこれらの情報が **状態** です。
+
+## 比較実験　途中の観測を一つ変える
+
+ここでは判断規則を Python に書き、外部サービスを使わずに行動の順番を検査します。言語モデルを組み込む場合にも、実行回数の上限や完了の条件はアプリ側で検査できます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+catalog = {"猫の一日": ("東館", True)}
+schedule = {("東館", "日曜"): True, ("西館", "日曜"): False}
+
+def run(title, day, limit=2):
+    state = {}
+    trace = []
+    for _ in range(limit):
+        if "branch" not in state:
+            trace.append("蔵書")
+            book = catalog.get(title)
+            if book is None:
+                return "該当なし", trace
+            state["branch"], available = book
+            if not available:
+                return "貸出中", trace
+        else:
+            branch = state["branch"]
+            trace.append(branch + "の開館")
+            opened = schedule.get((branch, day))
+            if opened is None:
+                return "開館状況不明", trace
+            return ("現在は在庫あり・当日開館" if opened else "休館"), trace
+    return "照会上限", trace
+
+runs = []
+for book in [("東館", True), ("西館", True), ("東館", False)]:
+    catalog["猫の一日"] = book
+    runs.append(run("猫の一日", "日曜"))
+    print(*runs[-1])
+assert [s for s, _ in runs] == ["現在は在庫あり・当日開館", "休館", "貸出中"]
+catalog["猫の一日"] = ("東館", True)
+assert run("猫の一日", "日曜", 1)[0] == "照会上限"
+assert run("猫の一日", "月曜")[0] == "開館状況不明"
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "東館と西館の在庫ありでは2回ずつ照会し、貸出中なら1回で止まる。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["East", "West", "On loan"], [len(t) for _, t in runs],
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Calls")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+最初の2件で変えたのは所蔵館です。回数は同じでも、照会先と答えが変わりました。1件目と3件目は在庫だけが違います。今回は現在貸出中ならそこで止めます。返却予定まで見て判断したい場合には、別の照会先が必要です。
+
+## どこで止めるか
+
+この規則でわかるのは照会時点の在庫と当日の開館予定です。日曜まで残っている保証はありません。予約を伴うなら、照会の後に本人が内容を確認する段階を設けます。
+
+途中で止まった記録も読み返せるようにします。例えば同じ関数に同じ引数を渡して同じ結果が続いたら、新しい情報は増えていません。上限に加えて、同じ失敗を繰り返したときに不足情報を返す規則も考えられます。
+
+## 演習
+
+1. 月曜の記録がないとき、なぜ休館と答えないのでしょうか。
+2. 東館に在庫があるとき、照会上限を1回にすると何がわからなくなりますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+`False` は休館を確認した結果、`None` は記録がなかった結果です。両方を同じ条件で処理すると未確認の内容を断定します。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+所蔵館と在庫はわかりますが、開館予定を照会できません。1回で打ち切ったことを記録して、確定的な案内を避けます。
+:::
+
+**さらに読む**　[観測と行動を組み合わせる ReAct](https://arxiv.org/abs/2210.03629)

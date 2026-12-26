@@ -1,0 +1,86 @@
+# C-6　正しい資料を読んでも誤答するのはなぜか {.unnumbered}
+
+「日曜は18時閉館です。駐車場も無料です」。閉館時刻は正しくても、資料に駐車場の記載がなければ、後半はどこから来たのでしょう。回答全体に丸を一つ付ける前に、主張を分けて点検します。
+
+## 何を正解とするか
+
+ここでは資料から裏付けられない内容をもっともらしく書く現象を、根拠に対する **ハルシネーション** として調べます。偶然に事実と合っていても、渡した資料で裏付けられるかは別の問いです。
+
+架空の図書館で、B は日曜18時閉館、C は平日19時閉館、A は返却箱の案内です。次の5件の回答記録を手で採点します。最後の2問にはどの資料にも答えがありません。
+
+| 問い | 正解資料 | 取得 | 回答 |
+|:---|:---:|:---:|:---|
+| 日曜の閉館 | B | B | 18時 |
+| 平日の閉館 | C | A | 不明 |
+| 日曜の閉館 | B | B | 17時 |
+| 駐車料金 | なし | A | 無料 |
+| 座席数 | なし | B | 不明 |
+
+2行目で止まったことは、取得した資料だけを見ると慎重な振る舞いです。利用者から見ると、用意した資料に答えがあるのに届けられませんでした。3行目では検索は成功し、回答で失敗しています。
+
+## 比較実験　分母を目的ごとに変える
+
+1問につき必要な資料は1件とします。今回は「根拠あり」を人が判定し、回答を保留した行では主張がないので判定を空にします。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+# 正解資料、取得資料、回答、回答の主張は取得資料で裏付けられるか
+rows = [("B", "B", "18時", True),
+        ("C", "A", None, None),
+        ("B", "B", "17時", False),
+        (None, "A", "無料", False),
+        (None, "B", None, None)]
+
+def evaluate(data):
+    known = [r for r in data if r[0] is not None]
+    said = [r for r in data if r[2] is not None]
+    unknown = [r for r in data if r[0] is None]
+    return [(sum(a == b for a, b, _, _ in known), len(known)),
+            (sum(r[3] for r in said), len(said)),
+            (sum(r[2] is None for r in unknown), len(unknown))]
+
+counts = evaluate(rows)
+fixed = rows.copy()
+fixed[2] = ("B", "B", "18時", True)
+print(counts, evaluate(fixed))
+assert counts == [(2, 3), (1, 3), (1, 2)]
+assert evaluate(fixed) == [(2, 3), (2, 3), (1, 2)]
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "3行目だけを直す前後を比べる"
+#| fig-alt: "検索成功は3分の2、保留成功は2分の1のまま。回答の裏付けだけが3分の1から3分の2に上がる。"
+import matplotlib.pyplot as plt
+import numpy as np
+
+fig, ax = plt.subplots(figsize=(4, 2.7), layout="constrained")
+x = np.arange(3)
+for data, d, name, c in [(rows, -.18, "Before", "#176c82"),
+                          (fixed, .18, "After", "#b5431d")]:
+    ax.bar(x+d, [a/b for a, b in evaluate(data)], .36, label=name, color=c)
+ax.set_xticks(x, ["Retrieved", "Supported", "Abstained"])
+ax.set(ylim=(0, 1), ylabel="Rate")
+ax.legend(ncol=2, fontsize=8)
+plt.show()
+```
+
+左は答えのある3問のうち正解資料を取れた割合、中央は答えを断定した3件のうち裏付けがある割合、右は資料に答えのない2問で保留できた割合です。3行目を直すと中央だけが上がります。実際に検証を繰り返すなら、この5問は改善のための検証用にし、最後の採点には新しい問いを使います。
+
+質問だけでなく、取得した資料の版と順番、回答、採点理由を保存しておけば、[C-3](rag.qmd)のように検索結果を差し替えて再検査できます。比較する組に該当する例が0件なら、率を0とせず「対象なし」と記録します。
+
+## 演習
+
+1. 4行目で「不明」と答えたら、保留の成功率はどう変わりますか。
+2. 全てに「不明」と答える方式なら、どの数字で問題が見えますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+2問とも保留できるので1になります。回答を断定した件数も3件から2件に減ります。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+保留は全て成功し、裏付け率には分母がありません。答えがある3問で実際に正答を届けた数も記録すると0件です。
+:::
+
+**さらに読む**　[RAG を複数の観点から評価する RAGAS](https://arxiv.org/abs/2309.15217)

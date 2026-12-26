@@ -1,0 +1,79 @@
+# C-1　「何時まで？」で「閉館」を探す {.unnumbered}
+
+架空の〈こもれび図書館〉に「日曜は何時まで？」という質問が届きました。案内には「何時まで」という表現が一度も出てきません。**同じ言葉が出てこないとき、どの案内を読むか決められるでしょうか。**
+
+## 文字の一致と、意味の近さ
+
+| ID | 案内 |
+|:---|:---|
+| A | 日曜は返却箱を利用できます。 |
+| B | 日曜日の閉館は17時です。 |
+| C | 平日の閉館は19時です。 |
+
+質問を「日曜」「何時まで」の2語に分け、そのまま部分一致で探すと A も B も1点です。登録順を優先すると A が選ばれます。
+
+[第11章](embedding.qmd)では文字ごとにベクトルを持ちました。ここでは質問や文書を丸ごと一つのベクトルにします。各軸を「日曜」「閉館時刻」「返却」「平日」と決め、「何時まで」と「閉館」を同じ軸に割り当てます。質問は $(1,1,0,0)$、A は $(1,0,1,0)$ です。
+
+## 比較実験　質問も文書も同じままで順位を変える
+
+二つのベクトルの内積は1、長さはどちらも $\sqrt 2$。したがって A とのコサイン類似度は0.5です。B と C も手で予想してみましょう。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+docs = ["日曜は返却箱を利用できます。", "日曜日の閉館は17時です。",
+        "平日の閉館は19時です。"]
+words = ["日曜", "何時まで"]
+literal = [sum(w in d for w in words) for d in docs]
+
+def vec(s):
+    groups = [("日曜",), ("何時まで", "閉館"), ("返却",), ("平日",)]
+    v = np.array([any(t in s for t in g) for g in groups], float)
+    return v / max(np.linalg.norm(v), 1.)
+
+q = vec("日曜は何時まで？")
+scores = np.array([q @ vec(d) for d in docs])
+print(literal, scores.round(2))
+assert np.argmax(literal) == 0 and scores.argmax() == 1
+np.testing.assert_allclose(scores, [.5, 1., .5])
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "意味の軸を使った検索では、日曜と閉館が両方一致するBが1点、AとCが0.5点。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["A", "B", "C"], scores,
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Cosine similarity")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+中央の B だけが二つの条件を満たします。A と C は同点ですが、不足している条件は違います。時刻を尋ねているのに A を選べば時刻がわからず、C を選べば別の曜日の答えが出てしまいます。
+
+## 手で決めた軸を学習に置き換える
+
+この例では、言い換えを知っている人が先に軸を決めました。「何時に閉まる？」は登録していないので取りこぼします。文の埋め込みを学習する方法では、対応する質問と文書を近づけ、紛らわしい別の文書から離すように調整できます。
+
+一方で書名や資料番号なら完全一致が役に立ちます。検索方法を選ぶには、言い換えと固有名詞の両方を含む評価用の質問を先に用意します。
+
+## 演習
+
+1. 「平日は何時まで？」のベクトルと最上位はどうなりますか。
+2. 「駐車場は？」を検索すると、先頭の A を返してよいですか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+正規化前は (0, 1, 0, 1) で、C と一致します。類似度は1です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+全成分がゼロです。コードでは全て0点ですが、ゼロベクトルのコサイン類似度は本来定義できません。該当なしと扱う分岐を加えます。
+:::
+
+**さらに読む**　[Sentence-BERT による文の埋め込み](https://arxiv.org/abs/1908.10084)

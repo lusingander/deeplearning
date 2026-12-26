@@ -1,0 +1,101 @@
+# C-4　回答の代わりに関数の引数を作る {.unnumbered}
+
+「『猫の一日』はいま借りられますか？」。あるときは貸出中でも、返却された直後なら答えが変わります。蔵書の状態が変わるたびに説明文を書き換える代わりに、台帳をその場で引けるようにします。
+
+## 誰が何を決めるか
+
+**関数呼び出し（Function Calling）** では、モデルが使える関数の説明を読み、関数名と引数の候補を出します。例えば次のような JSON です。
+
+```json
+{"name":"stock","arguments":{"title":"猫の一日"}}
+```
+
+| 担当 | 受け取るもの | 返すもの |
+|:---|:---|:---|
+| モデル | 質問と関数の説明 | 呼び出し案 |
+| アプリ | 呼び出し案 | 検査済みの引数 |
+| 蔵書検索 | 書名 | 資料番号と状態 |
+| モデル | 検索結果 | 読者向けの回答 |
+
+生成された文字列だけでは台帳にアクセスできません。何を実行するかはアプリが決めます。ここでは読み取り専用の関数を一つだけ用意します。
+
+## 比較実験　形式が合えば実行してよいか
+
+モデルから返る候補を4通り固定します。書名の型、余分な項目、資料が存在しない場合を比べます。値が不正なのと、正しく探して該当しないのとでは読者への聞き返し方が変わります。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import json
+
+catalog = {"猫の一日": ("K01", "貸出中")}
+calls = []
+
+def stock(title):
+    calls.append(title)
+    return catalog.get(title, "該当なし")
+
+def dispatch(raw):
+    try:
+        obj = json.loads(raw)
+    except json.JSONDecodeError:
+        return "形式エラー"
+    if not isinstance(obj, dict) or set(obj) != {"name", "arguments"}:
+        return "形式エラー"
+    if obj["name"] != "stock":
+        return "未対応"
+    args = obj["arguments"]
+    if not isinstance(args, dict) or set(args) != {"title"}:
+        return "引数エラー"
+    title = args["title"]
+    if not isinstance(title, str) or not title.strip():
+        return "引数エラー"
+    return stock(title.strip())
+
+cases = [{"title": "猫の一日"}, {"title": 7},
+         {"title": "猫の一日", "day": "日曜"}, {"title": "犬の一日"}]
+results = []
+for args in cases:
+    raw = json.dumps({"name": "stock", "arguments": args})
+    results.append(dispatch(raw))
+print(results)
+assert calls == ["猫の一日", "犬の一日"]
+assert results[1:] == ["引数エラー", "引数エラー", "該当なし"]
+assert dispatch("{}") == dispatch("{") == "形式エラー"
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "JSON は4件全て読める。引数の検査を通るのは2件、台帳にあるのは1件。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["JSON", "Called", "Found"], [len(cases), len(calls), sum(isinstance(v, tuple) for v in results)],
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Requests")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+4件とも JSON としては正しい形です。真ん中の2件は関数を呼ぶ前に止まり、最後の1件は台帳まで届きます。「該当なし」を「貸出中」と言い換えると、存在を確認できていない本に状態を作り足してしまいます。
+
+## 返ってきた値を読む
+
+1件目の返答には「資料 K01 は貸出中です」と書けます。返却予定日は結果に含まれないので答えられません。項目の形をそろえる **構造化出力** は、内容が正しいかを判定する工程の手前にあります。次は、1回では必要な情報がそろわない問いを扱います。
+
+## 演習
+
+1. 引数を空白だけの書名にした場合はどうなりますか。
+2. 「貸出中」が「在庫あり」に変わったとき、呼び出し案のどこを直しますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+前後の空白を取ると空文字列なので引数エラーです。`calls` に記録は増えません。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+呼び出し案は同じです。台帳の状態を変えてから同じ書名で再照会します。
+:::
+
+**さらに読む**　[外部の道具を使う言語モデル Toolformer](https://arxiv.org/abs/2302.04761)
