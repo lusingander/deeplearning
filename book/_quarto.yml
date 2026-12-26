@@ -17,13 +17,13 @@ book:
         - relu.qmd
         - backprop.qmd
         - autograd.qmd
-    - part: "第3部　文章の続きを予測する"
+    - part: "第3部　文章の続きはどう予測する？"
       chapters:
         - tokens.qmd
         - bigram.qmd
         - embedding.qmd
         - generation.qmd
-    - part: "第4部　文脈を使う Transformer へ"
+    - part: "第4部　Transformer は文脈をどう使う？"
       chapters:
         - attention.qmd
         - causal-mask.qmd
