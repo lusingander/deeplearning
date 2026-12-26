@@ -101,6 +101,6 @@ plt.show()
 見ていない位置への汎化です。画素まで同じ画像が両方に入れば、位置を覚えるだけで正解できます。
 :::
 
-**用語集**　[畳み込み](glossary.qmd#term-conv) ・ [最大プーリング](glossary.qmd#term-pool)
+**用語集**　[フィルタ](glossary.qmd#term-filter-kernel) ・ [畳み込み](glossary.qmd#term-conv) ・ [CNN](glossary.qmd#term-cnn) ・ [最大プーリング](glossary.qmd#term-pool)
 
 **さらに読む**　[画像に対する畳み込みの計算](https://d2l.ai/chapter_convolutional-neural-networks/conv-layer.html)

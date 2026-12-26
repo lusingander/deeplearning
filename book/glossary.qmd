@@ -1,6 +1,6 @@
 # 用語集
 
-用語を話題ごとに、本編に沿って並べました。各項目の末尾から、実際に計算したり、図で比べたりする節へ戻れます。数式の文字は[記号と読み方](symbols.qmd)、コードは[操作早見表](array-guide.qmd)からも探せます。
+用語を話題ごとに、本編と発展編に沿って並べました。各項目の末尾から、実際に計算したり、図で比べたりする節へ戻れます。数式の文字は[記号と読み方](symbols.qmd)、コードは[操作早見表](array-guide.qmd)からも探せます。
 
 ```{=html}
 <div id="term-filter" hidden>
@@ -92,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [損失]{#term-loss}（そんしつ / loss）
 :   外れ具合を数にしたもの。差を二乗すると、正負の誤差が打ち消し合わない。[第1章](one-step.qmd#外れ具合を測る)
 
-[学習]{#term-training}（がくしゅう / training）
+[学習]{#term-training}（がくしゅう / 訓練 / training）
 :   訓練用の記録を使い、損失を小さくするようにパラメータを調整すること。[第1章](one-step.qmd#重みを動かす)
 
 [微分]{#term-derivative}（びぶん / differentiation）
@@ -153,19 +153,19 @@ document.addEventListener("DOMContentLoaded", () => {
 [平均二乗誤差]{#term-mse}（へいきんにじょうごさ / MSE / mean squared error）
 :   予測と正解の差を一つずつ二乗して平均した値。分で測った記録なら単位は分の二乗になる。[第3章](gradient-descent.qmd#何をよくなったとするか)
 
-[二乗平均平方根誤差]{#term-rmse}（RMSE / root mean squared error）
+[二乗平均平方根誤差]{#term-rmse}（にじょうへいきんへいほうこんごさ / RMSE / root mean squared error）
 :   MSE の平方根。元と同じ単位に戻るので、読書時間なら分で読める。[第4章](evaluation.qmd#予定に間に合うかを評価する)
 
 [平均絶対誤差]{#term-mae}（へいきんぜったいごさ / MAE / mean absolute error）
 :   予測と正解の差を絶対値にして平均した値。2分早い予測も2分遅い予測も2分として数える。[第4章](evaluation.qmd#予定に間に合うかを評価する)
 
-[訓練用データ]{#term-train-set}（くんれん / training set）
+[訓練用データ]{#term-train-set}（くんれんようデータ / 訓練データ / training set）
 :   重みを調整するために使う記録。入力の標準化に使う平均もここから求める。[第4章](evaluation.qmd#本を三つのグループに分ける)
 
-[検証用データ]{#term-validation}（けんしょう / validation set）
+[検証用データ]{#term-validation}（けんしょうようデータ / 検証データ / validation set）
 :   候補を選ぶために使う記録。モデルの種類や学習を止める時点の比較に使う。[第4章](evaluation.qmd#検証用の2冊で選ぶ)
 
-[テスト用データ]{#term-test}（test set）
+[テスト用データ]{#term-test}（テストようデータ / テストデータ / test set）
 :   モデルの選び方まで決めた後に、初めての記録でどれだけ当たるかを測るために残しておく記録。[第4章](evaluation.qmd#最後の2冊で確かめる)
 
 [汎化]{#term-generalization}（はんか / generalization）
@@ -183,7 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [交差検証]{#term-cv}（こうさけんしょう / cross-validation）
 :   検証に回す組を交代し、分割ごとに学習し直して結果を集める方法。[第4章](evaluation.qmd#たまたま選んだ本に左右されないか)
 
-[推定の偏り]{#term-estimation-bias}（バイアス / bias）
+[推定の偏り]{#term-estimation-bias}（すいていのかたより / バイアス / bias）
 :   訓練用データを取り直して予測を平均しても残る、真の平均との系統的なずれ。[予測式の定数項](#term-bias)とは別の意味。[第4章](evaluation.qmd#たまたま選んだ本に左右されないか)
 
 [過学習]{#term-overfitting}（かがくしゅう / overfitting）
@@ -248,7 +248,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [エントロピー]{#term-entropy}（entropy）
 :   ある分布での情報量を、その分布自身で平均した値。どの候補が出るかの不確かさを表す。[付録F](information.qmd#entropy)
 
-[交差エントロピー損失]{#term-cross-entropy}（こうさエントロピー / cross-entropy loss）
+[交差エントロピー損失]{#term-cross-entropy}（こうさエントロピーそんしつ / cross-entropy loss）
 :   正解の出現割合で予測確率の負の対数を平均した量が交差エントロピー。これを損失として使うときの呼び方。[第5章](softmax.qmd#正解の列を読む) ・ [付録F](information.qmd#cross-entropy)
 
 [KL ダイバージェンス]{#term-kl}（Kullback–Leibler divergence / 相対エントロピー）
@@ -271,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [深層学習]{#term-deep-learning}（しんそうがくしゅう / deep learning）
 :   多くの層を重ねたニューラルネットワークを使い、予測に役立つ途中の表現もデータから学ぶ方法。例えば文字の埋め込みから文脈を反映した特徴を作る変換まで、一緒に学習する。[第8章](autograd.qmd#第2部のまとめ) ・ [第16章](comparison.qmd#位置をまとめて学習する)
 
-[線形層]{#term-linear}（せんけいそう / linear layer）
+[線形層]{#term-linear}（せんけいそう / linear layer / nn.Linear）
 :   入力に重み行列を掛ける層。ここではバイアスを加えるアフィン変換も含めて呼ぶ。[第6章](relu.qmd#計算を二段にする)
 
 [全結合層]{#term-dense}（ぜんけつごうそう / fully connected layer / dense layer）
@@ -286,7 +286,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [ReLU]{#term-relu}（レル / rectified linear unit）
 :   負ならゼロ、それ以外なら入力をそのまま返す関数。負の側では傾きもゼロ。[第6章](relu.qmd#負の値だけをゼロにする)
 
-[シグモイド関数]{#term-sigmoid}（sigmoid）
+[シグモイド関数]{#term-sigmoid}（シグモイドかんすう / sigmoid）
 :   ここでは入力を0と1の間に滑らかに移す関数。2クラスのロジットの差から一方の確率を求められる。[第5章](softmax.qmd#合計を1にそろえる)
 
 [tanh]{#term-tanh}（双曲線正接 / hyperbolic tangent）
@@ -310,7 +310,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [連鎖律]{#term-chain}（れんさりつ / chain rule）
 :   関数を合成したときの微分の規則。一本道では各段の変化の倍率を掛け、分岐した経路からの寄与は足す。[付録C](calculus.qmd#chain)
 
-[誤差逆伝播]{#term-backprop}（ごさぎゃくでんぱ / backpropagation）
+[誤差逆伝播]{#term-backprop}（ごさぎゃくでんぱ / 逆伝播 / backpropagation）
 :   損失から計算グラフを逆向きにたどり、連鎖律を使って各パラメータの勾配を求める方法。[第7章](backprop.qmd#帰りは傾きを掛ける)
 
 [勾配消失]{#term-vanishing}（こうばいしょうしつ / vanishing gradient）
@@ -378,13 +378,13 @@ document.addEventListener("DOMContentLoaded", () => {
 [埋め込み]{#term-embedding}（うめこみ / embedding）
 :   離散的な ID をベクトルで表したもの。表の対応する行を取り出し、その成分も学習によって調整できる。[第11章](embedding.qmd#番号で行を引く)
 
-[one-hot 表現]{#term-one-hot}（ワンホット / one-hot encoding）
+[one-hot 表現]{#term-one-hot}（ワンホットひょうげん / one-hot encoding）
 :   選んだ ID の位置だけ1、ほかは0にしたベクトル。これを左から埋め込み表に掛けると、その行が残る。[第11章](embedding.qmd#番号で行を引く)
 
-[多層パーセプトロン]{#term-mlp}（MLP / multilayer perceptron）
+[多層パーセプトロン]{#term-mlp}（たそうパーセプトロン / MLP / multilayer perceptron）
 :   全結合の層と活性化関数を重ねたネットワーク。ここでは直前2文字の埋め込みをつないで受け取る。[第11章](embedding.qmd#埋め込みも学習する)
 
-[コサイン類似度]{#term-cosine}（cosine similarity）
+[コサイン類似度]{#term-cosine}（コサインるいじど / cosine similarity）
 :   ゼロでない二つのベクトルの内積を、長さの積で割った値。同じ向きなら1、直角なら0。[第11章](embedding.qmd#ベクトルが似ているとはどういうことか)
 
 [Word2Vec]{#term-word2vec}（CBOW / Skip-gram）
@@ -407,7 +407,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [ビームサーチ]{#term-beam}（beam search）
 :   途中までの列を複数残し、次の文字を足した候補を採点して絞っていく方法。[第12章](generation.qmd#まず一番大きいものを選ぶ)
 
-[温度]{#term-temperature}（おんど / temperature）
+[温度]{#term-temperature}（おんど / 生成温度 / temperature）
 :   softmax の前にロジットを割る正の数。小さいほど上位に集中し、大きいほど一様な分布に近づく。[第12章](generation.qmd#比較実験-温度を上げると2位はどうなるか)
 
 [Top-k]{#term-top-k}（トップケー / top-k sampling）
@@ -427,13 +427,13 @@ document.addEventListener("DOMContentLoaded", () => {
 [Q]{#term-query}（Query / クエリ / 問い合わせ）
 :   情報を受け取る側のベクトル。各参照先の K との相性を測る。[第13章](attention.qmd#同じ文字から三つの役を作る)
 
-[K]{#term-key}（Key / キー）
+[K]{#term-key}（Key / キー / 照合先）
 :   参照される側が照合に使うベクトル。Q と内積を取り、どれくらい参照するかを決める材料にする。[第13章](attention.qmd#鳴から見た1行を計算する)
 
 [V]{#term-value}（Value / バリュー / 値）
 :   参照先から実際に受け取る内容。Q と K を固定して V だけ変えると、配分は同じでも混ぜた結果は変わる。[第13章](attention.qmd#v-だけを変えると)
 
-[Attention の重み]{#term-attention-weight}（attention weights）
+[Attention の重み]{#term-attention-weight}（アテンションのおもみ / attention weights）
 :   問い合わせごとに計算する参照先への配分。学習で保存する重み行列と違い、入力が変わると計算し直す。[第13章](attention.qmd#pytorch-で全行を作る)
 
 [因果マスク]{#term-causal}（いんがマスク / causal mask）
@@ -445,7 +445,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [位置埋め込み]{#term-position}（いちうめこみ / position embedding）
 :   位置ごとに用意するベクトル。ここでは文字の埋め込みに足し、同じ文字でも何番目かを区別する。[第14章](causal-mask.qmd#位置にもベクトルを用意する)
 
-[位置エンコーディング]{#term-encoding}（positional encoding）
+[位置エンコーディング]{#term-encoding}（いちエンコーディング / positional encoding）
 :   順番の情報をモデルに伝える表現。正弦や余弦の式で位置に応じた値を作る方法もある。[第14章](causal-mask.qmd#位置にもベクトルを用意する)
 
 [RoPE]{#term-rope}（rotary position embedding）
@@ -481,12 +481,12 @@ document.addEventListener("DOMContentLoaded", () => {
 [SwiGLU]{#term-swiglu}（Swish gated linear unit）
 :   一方の経路を Swish 関数に通し、もう一方の出力と成分ごとに掛ける仕組み。FFN の途中に使える。[第15章](transformer.qmd#各計算の前に値を整える)
 
-[デコーダー型]{#term-decoder}（decoder-only）
+[デコーダー型]{#term-decoder}（デコーダーがた / decoder-only）
 :   本書では一つの列の見えている部分だけを使い、順に続きを予測する構成。[第15章](transformer.qmd#ブロックをコードにする)
 
 ## 学習の管理と比較 {#experiments}
 
-[学習率スケジューラ]{#term-scheduler}（learning rate scheduler）
+[学習率スケジューラ]{#term-scheduler}（がくしゅうりつスケジューラ / learning rate scheduler）
 :   更新回数や検証結果などに応じて学習率を変える仕組み。[第16章](comparison.qmd#位置をまとめて学習する)
 
 [ウォームアップ]{#term-warmup}（warmup）
@@ -495,7 +495,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [チェックポイント]{#term-checkpoint}（checkpoint）
 :   学習途中の状態を保存したもの。学習を再開するなら重みに加え、更新方法が持つ履歴なども保存する。[第16章](comparison.qmd#位置をまとめて学習する)
 
-[アブレーション実験]{#term-ablation}（ablation study）
+[アブレーション実験]{#term-ablation}（アブレーションじっけん / ablation study）
 :   モデルの一部や入力の手がかりを取り除いて比較し、その部分が結果にどう効いたかを調べる実験。[第16章](comparison.qmd#文頭が効いたことをどう確かめるか)
 
 [スケーリング]{#term-scaling}（scaling）
@@ -506,7 +506,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [事前学習]{#term-pretraining}（じぜんがくしゅう / pretraining）
 :   さまざまな課題の土台となる重みを先に学ぶこと。次のトークンを当てる場合は文章そのものから正解を作れる。[A-1](pretraining.qmd)
 
-[大規模言語モデル]{#term-llm}（LLM / large language model）
+[大規模言語モデル]{#term-llm}（だいきぼげんごモデル / LLM / large language model）
 :   多くのパラメータを持ち、大量の文章などで学習する言語モデル。本書では小さな計算を使って処理の一部を調べる。[A-1](pretraining.qmd)
 
 [ファインチューニング]{#term-fine-tuning}（fine-tuning / 微調整）
@@ -524,7 +524,7 @@ document.addEventListener("DOMContentLoaded", () => {
 [LoRA]{#term-lora}（ローラ / low-rank adaptation）
 :   元の重みを固定し、二つの小さい行列の積などで表した差分を学習する方法。[A-4](lora.qmd)
 
-[QLoRA]{#term-qlora}（quantized LoRA）
+[QLoRA]{#term-qlora}（キューローラ / quantized LoRA）
 :   量子化して保存した元の重みを固定し、LoRA の差分を学習する方法。[A-4](lora.qmd)
 
 [RLHF]{#term-rlhf}（reinforcement learning from human feedback）
@@ -579,6 +579,9 @@ document.addEventListener("DOMContentLoaded", () => {
 [関数呼び出し]{#term-function-calling}（かんすうよびだし / function calling）
 :   ここではモデルが関数名と引数を提案し、アプリが検査して実行結果を返す仕組み。[C-4](functions.qmd)
 
+[構造化出力]{#term-structured-output}（こうぞうかしゅつりょく / structured output）
+:   項目の名前や値の型など、決めた形式に沿った出力。書名を文字列で受け取れても、その本があるかは別に調べる。[C-4](functions.qmd#返ってきた値を読む)
+
 [エージェント]{#term-agent}（agent）
 :   目標に向け、途中の観測を使いながら次の行動を決める仕組み。どの状態で止まるかも設計する。[C-5](agent.qmd)
 
@@ -590,10 +593,19 @@ document.addEventListener("DOMContentLoaded", () => {
 [画素]{#term-pixel}（がそ / pixel）
 :   画像を縦横に区切った一つの要素。白黒なら1個の明るさ、RGB なら3成分などで表す。[D-1](pixels.qmd)
 
-[畳み込み]{#term-conv}（たたみこみ / convolution）
-:   同じフィルタを位置をずらしながら適用し、近くの画素の並びを調べる操作。畳み込みを使うニューラルネットワークを CNN と呼ぶ。[D-2](convolution.qmd)
+[チャンネル]{#term-channel}（channel / チャネル）
+:   画像の各位置に持たせる成分の区別。明るさだけなら1チャンネル、赤・緑・青なら3チャンネル。[D-1](pixels.qmd#画像の軸に名前を付ける)
 
-[最大プーリング]{#term-pool}（max pooling）
+[フィルタ]{#term-filter-kernel}（filter / カーネル / kernel）
+:   畳み込み層で、窓の中の各入力に掛ける重みの集まり。窓を動かしても同じ重みを使う。[D-2](convolution.qmd#窓の中で一度だけ計算する)
+
+[畳み込み]{#term-conv}（たたみこみ / 畳み込み層 / convolution）
+:   同じフィルタを位置をずらしながら適用し、近くの画素の並びを調べる操作。[D-2](convolution.qmd#窓の中で一度だけ計算する)
+
+[CNN]{#term-cnn}（畳み込みニューラルネットワーク / たたみこみニューラルネットワーク / convolutional neural network）
+:   畳み込み層を使って画像などから特徴を取り出すニューラルネットワーク。縦線と横線の分類では、窓の反応を最大プーリングでまとめる。[D-2](convolution.qmd#一番強い反応だけ残す)
+
+[最大プーリング]{#term-pool}（さいだいプーリング / max pooling）
 :   範囲内で最大の反応を取り出す操作。どの場所で反応したかの情報は減る。[D-2](convolution.qmd)
 
 [Vision Transformer]{#term-vit}（ViT）
