@@ -1,0 +1,487 @@
+# 用語集
+
+用語を話題ごとに、本編に沿って並べました。各項目の末尾から、実際に計算したり、図で比べたりする節へ戻れます。数式の文字は[記号と読み方](symbols.qmd)、コードは[操作早見表](array-guide.qmd)からも探せます。
+
+```{=html}
+<div id="term-filter" hidden>
+  <label for="glossary-query">用語・読み・英語・説明から探す</label>
+  <div class="d-flex gap-2">
+    <input id="glossary-query" type="search" class="form-control"
+           placeholder="例　こうばい、SGD、正規化">
+    <button type="button" class="btn btn-outline-secondary text-nowrap">クリア</button>
+  </div>
+  <output for="glossary-query" aria-live="polite"></output>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const panel = document.getElementById("term-filter");
+  const input = panel.querySelector("input");
+  const normalize = text => text.normalize("NFKC").toLowerCase()
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96))
+    .replace(/[\s‐‑–-]/g, "");
+  const entries = Array.from(document.querySelectorAll("main dt"), dt => {
+    const dd = dt.nextElementSibling;
+    return {dt, dd, text: normalize(dt.textContent + dd.textContent)};
+  });
+  const groups = document.querySelectorAll("main section.level2");
+  function filter() {
+    const query = normalize(input.value);
+    let count = 0;
+    for (const {dt, dd, text} of entries) {
+      const matches = text.includes(query);
+      dt.hidden = dd.hidden = !matches;
+      if (matches) count++;
+    }
+    for (const group of groups) {
+      group.hidden = !group.querySelector("dt:not([hidden])");
+    }
+    panel.querySelector("output").textContent = count
+      ? entries.length + " 項目中 " + count + " 件"
+      : "該当する項目がありません。短い語でも試してみてください。";
+  }
+  function clear() {
+    input.value = "";
+    filter();
+  }
+  input.addEventListener("input", filter);
+  panel.querySelector("button").addEventListener("click", () => {
+    clear();
+    input.focus();
+  });
+  // 目次や関連語から、絞り込みで隠れた項目にも移動できるようにする。
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a");
+    if (link?.hash && link.pathname === location.pathname && input.value) clear();
+  }, true);
+  window.addEventListener("hashchange", clear);
+  panel.hidden = false;
+  filter();
+});
+</script>
+```
+
+## 予測を作り、直す {#prediction}
+
+[モデル]{#term-model}（model）
+:   入力から予測を作る仕組み。最初のモデルはページ数に一つの数を掛けるだけ。[第1章](one-step.qmd#予測する)
+
+[入力]{#term-input}（にゅうりょく / input）
+:   予測する時点でモデルに渡す情報。第1章ではページ数。[第1章](one-step.qmd#予測する)
+
+[特徴量]{#term-feature}（とくちょうりょう / feature）
+:   入力の個々の性質を数で表したもの。ページ数と図の枚数を分けると、別々の重みを付けられる。[第2章](inputs.qmd#時間を三つに分ける)
+
+[重み]{#term-weight}（おもみ / weight）
+:   入力に掛けて、その成分が出力にどれだけ効くかを決める数。ここでは1ページあたりの分数。[第1章](one-step.qmd#予測する)
+
+[バイアス]{#term-bias}（bias / 切片）
+:   各入力に重みを掛けて足した後に加える定数。全ての入力がゼロでもこの値が残る。統計での意味は[推定の偏り](#term-estimation-bias)を参照。[第2章](inputs.qmd#時間を三つに分ける)
+
+[パラメータ]{#term-parameter}（parameter）
+:   モデルが持つ調整可能な数。重みとバイアスを合わせて数えると、第2章の予測式には三つある。[第2章](inputs.qmd#時間を三つに分ける)
+
+[予測]{#term-prediction}（よそく / prediction）
+:   今のモデルが入力に対して出した答え。記録された実測値と区別し、ハットを付けて書く。[第1章](one-step.qmd#予測する)
+
+[正解]{#term-target}（せいかい / target）
+:   予測と照らし合わせる値。読書時間の実測や、訓練文に実際に続く文字がこれにあたる。[第1章](one-step.qmd#外れ具合を測る)
+
+[損失]{#term-loss}（そんしつ / loss）
+:   外れ具合を数にしたもの。差を二乗すると、正負の誤差が打ち消し合わない。[第1章](one-step.qmd#外れ具合を測る)
+
+[学習]{#term-training}（がくしゅう / training）
+:   訓練用の記録を使い、損失を小さくするようにパラメータを調整すること。[第1章](one-step.qmd#重みを動かす)
+
+[微分]{#term-derivative}（びぶん / differentiation）
+:   入力を少し動かしたときの出力の変化率を、動かす幅をゼロに近づけて求めること。[付録C](calculus.qmd#slope)
+
+[偏微分]{#term-partial}（へんびぶん / partial derivative）
+:   複数の変数のうち一つだけを動かし、ほかの独立な変数を固定して微分すること。[第3章](gradient-descent.qmd#二つの重みを一緒に動かす)
+
+[勾配]{#term-gradient}（こうばい / gradient）
+:   各変数で偏微分した値を並べたもの。損失の勾配には、各重みを増やしたときの傾きが入る。[第3章](gradient-descent.qmd#二つの重みを一緒に動かす)
+
+[数値微分]{#term-numerical}（すうちびぶん / numerical differentiation）
+:   少し離れた点で関数を計算し、値の差を点の間隔で割って傾きを近似する方法。[第3章](gradient-descent.qmd#損失の傾きを測る)
+
+[学習率]{#term-learning-rate}（がくしゅうりつ / learning rate）
+:   勾配に掛けて一歩の大きさを調整する数。大きすぎると正解を越え、前より遠くまで進んでしまう。[第1章](one-step.qmd#比較実験-行き過ぎても近づけるか)
+
+[勾配降下法]{#term-descent}（こうばいこうかほう / gradient descent）
+:   現在のパラメータから、勾配に学習率を掛けたものを引く操作を繰り返す方法。[第3章](gradient-descent.qmd#python-で更新を繰り返す)
+
+[等高線]{#term-contour}（とうこうせん / contour line）
+:   同じ値になる点を結んだ線。二つの重みを座標にすると、線の上では損失が同じになる。[第3章](gradient-descent.qmd#比較実験-等高線の上で8歩進む)
+
+[収束]{#term-convergence}（しゅうそく / convergence）
+:   反復するうちに値がある一定の値に近づくこと。何が収束したかを、重みや損失を区別して見る。[第1章](one-step.qmd#同じ記録をもう一度使うと)
+
+## 配列と計算 {#arrays}
+
+[スカラー]{#term-scalar}（scalar）
+:   一つの数。例えば1冊について計算した損失。[付録B](linear-algebra.qmd#vectors)
+
+[ベクトル]{#term-vector}（vector）
+:   複数の成分を順番に並べたもの。どの位置をページ数にするかなど、順番に意味がある。[第2章](inputs.qmd#冊をまとめて予測する)
+
+[行列]{#term-matrix}（ぎょうれつ / matrix）
+:   数を行と列に並べた表。本ごとに行、特徴量ごとに列を割り当てられる。[第2章](inputs.qmd#冊をまとめて予測する)
+
+[テンソル]{#term-tensor}（tensor）
+:   本書では PyTorch で数を格納する多次元配列。数一つから、文・位置・特徴の3軸を持つ表まで扱える。[第8章](autograd.qmd#順伝播を記録してもらう)
+
+[形]{#term-shape}（かたち / shape）
+:   各軸の長さを順番に並べたもの。4冊に特徴量が二つずつなら (4, 2)。[第2章](inputs.qmd#配列の形から計算を読む)
+
+[内積]{#term-dot}（ないせき / dot product）
+:   同じ個数の成分を持つベクトルの対応する値を掛け、全部足して一つの数にする計算。[付録B](linear-algebra.qmd#dot)
+
+[転置]{#term-transpose}（てんち / transpose）
+:   行と列を入れ替える操作。K の各行を列にすると、Q の各行との内積を一度に計算できる。[付録B](linear-algebra.qmd#attention-product)
+
+[ブロードキャスト]{#term-broadcast}（broadcasting）
+:   長さ1の軸などを相手の軸に合わせて繰り返すように計算する仕組み。意図しない全組み合わせに注意。[付録G](array-guide.qmd#broadcast)
+
+[標準化]{#term-standardization}（ひょうじゅんか / standardization）
+:   各特徴量から平均を引き、標準偏差で割って尺度をそろえる操作。標準偏差がゼロの列は別に扱う。[第2章](inputs.qmd#重みが大きいほど重要か)
+
+## 評価とデータの分け方 {#evaluation}
+
+[平均二乗誤差]{#term-mse}（へいきんにじょうごさ / MSE / mean squared error）
+:   予測と正解の差を一つずつ二乗して平均した値。分で測った記録なら単位は分の二乗になる。[第3章](gradient-descent.qmd#何をよくなったとするか)
+
+[二乗平均平方根誤差]{#term-rmse}（RMSE / root mean squared error）
+:   MSE の平方根。元と同じ単位に戻るので、読書時間なら分で読める。[第4章](evaluation.qmd#予定に間に合うかを評価する)
+
+[平均絶対誤差]{#term-mae}（へいきんぜったいごさ / MAE / mean absolute error）
+:   予測と正解の差を絶対値にして平均した値。2分早い予測も2分遅い予測も2分として数える。[第4章](evaluation.qmd#予定に間に合うかを評価する)
+
+[訓練用データ]{#term-train-set}（くんれん / training set）
+:   重みを調整するために使う記録。入力の標準化に使う平均もここから求める。[第4章](evaluation.qmd#本を三つのグループに分ける)
+
+[検証用データ]{#term-validation}（けんしょう / validation set）
+:   候補を選ぶために使う記録。モデルの種類や学習を止める時点の比較に使う。[第4章](evaluation.qmd#検証用の2冊で選ぶ)
+
+[テスト用データ]{#term-test}（test set）
+:   モデルの選び方まで決めた後に、初めての記録でどれだけ当たるかを測るために残しておく記録。[第4章](evaluation.qmd#最後の2冊で確かめる)
+
+[汎化]{#term-generalization}（はんか / generalization）
+:   訓練に使わなかった新しい例にも、学習した規則を適用できること。[第4章](evaluation.qmd#本を三つのグループに分ける)
+
+[ベースライン]{#term-baseline}（baseline）
+:   改善の大きさを測るための比較相手。例えばどの本にも訓練用の平均時間を答える方法。[第4章](evaluation.qmd#比較相手はいつも同じ時間)
+
+[推論]{#term-inference}（すいろん / inference）
+:   学習した重みを使って入力から答えを出すこと。ここでは重みを固定して使う。[第4章](evaluation.qmd#比較相手はいつも同じ時間)
+
+[データリーク]{#term-leakage}（data leakage）
+:   予測時には得られない情報や、評価のために残したデータの情報が学習に混ざること。[第4章](evaluation.qmd#比較相手はいつも同じ時間)
+
+[交差検証]{#term-cv}（こうさけんしょう / cross-validation）
+:   検証に回す組を交代し、分割ごとに学習し直して結果を集める方法。[第4章](evaluation.qmd#たまたま選んだ本に左右されないか)
+
+[推定の偏り]{#term-estimation-bias}（バイアス / bias）
+:   訓練データを取り直して予測を平均しても残る、真の平均との系統的なずれ。[予測式の定数項](#term-bias)とは別の意味。[第4章](evaluation.qmd#たまたま選んだ本に左右されないか)
+
+[過学習]{#term-overfitting}（かがくしゅう / overfitting）
+:   訓練例に特有の偶然や誤記まで覚え、新しい例に対する成績が悪くなること。[第8章](autograd.qmd#どこで止めるか)
+
+[早期終了]{#term-early-stopping}（そうきしゅうりょう / early stopping）
+:   検証成績の改善が止まったら訓練を切り上げ、成績のよい時点の重みを採用する方法。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
+
+[正則化]{#term-regularization}（せいそくか / regularization）
+:   重みの大きさに罰則を付けるなど、訓練例に合わせすぎるのを抑える工夫。値の尺度を整える[正規化](#term-normalization)と区別する。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
+
+[Dropout]{#term-dropout}（ドロップアウト）
+:   訓練時に一部の出力をランダムにゼロにし、特定の経路だけに頼りにくくする方法。評価時は無効にする。[第8章](autograd.qmd#記録ミスに合わせすぎないために)
+
+## 確率と分類 {#probabilities}
+
+[中央値]{#term-median}（ちゅうおうち / median）
+:   小さい順に並べた中央の値。個数が偶数なら中央の2個を平均する。[付録D](probability.qmd#summary)
+
+[分散]{#term-variance}（ぶんさん / variance）
+:   平均からの差を二乗して平均した値。第4章では訓練例を取り直したときの予測のばらつきにも使う。[付録D](probability.qmd#summary)
+
+[標準偏差]{#term-std}（ひょうじゅんへんさ / standard deviation）
+:   分散の平方根。手元の4冊の分散が8.75なら、標準偏差は約2.96分。[付録D](probability.qmd#summary)
+
+[確率分布]{#term-distribution}（かくりつぶんぷ / probability distribution）
+:   どの値がどれだけの確率で現れるかを表すもの。本書の文字の分布では、全候補の確率の和が1になる。[付録D](probability.qmd#expectation)
+
+[期待値]{#term-expectation}（きたいち / expected value）
+:   起こり得る値にそれぞれの確率を掛けて足したもの。重み付きの平均にあたる。[付録D](probability.qmd#expectation)
+
+[条件付き確率]{#term-conditional}（じょうけんつきかくりつ / conditional probability）
+:   ある条件がわかったときの確率。「猫が」で始まる3文のうち2文が「鳴」なら、次が「鳴」の確率を3分の2と見積もる。[付録D](probability.qmd#conditional)
+
+[独立]{#term-independence}（どくりつ / independence）
+:   二つの出来事が同時に起きる確率が、それぞれの確率の積になる関係。[付録D](probability.qmd#independence)
+
+[分類]{#term-classification}（ぶんるい / classification）
+:   入力がどの候補に属するかを予測する課題。一つ一つの候補をクラス、正解を示す印をラベルと呼ぶ。[第5章](softmax.qmd#座標を三つの数に変える)
+
+[ロジット]{#term-logit}（logit）
+:   確率に変換する前のクラスごとのスコア。負でもよく、合計も自由。[第5章](softmax.qmd#座標を三つの数に変える)
+
+[softmax]{#term-softmax}（ソフトマックス）
+:   各スコアの指数を取り、全候補の指数の和で割って、合計1の確率に変える関数。[第5章](softmax.qmd#合計を1にそろえる)
+
+[尤度]{#term-likelihood}（ゆうど / likelihood）
+:   観測した結果を固定し、どのパラメータならその結果が出やすいかを見る量。これを最大にする値を探すのが最尤推定。[第5章](softmax.qmd#正解の列を読む)
+
+[指数関数]{#term-exponential}（しすうかんすう / exp）
+:   底を固定し、何乗するかを変える関数。自然指数関数 exp は入力が負でも出力が正になる。[付録E](exponents.qmd#powers)
+
+[自然対数]{#term-log}（しぜんたいすう / log / ln）
+:   約2.718の定数 e を何乗すればその数になるかを返す関数。確率の積を和に変えられる。[付録E](exponents.qmd#log-rules)
+
+[情報量]{#term-information}（じょうほうりょう / self-information）
+:   起きた出来事の確率の負の対数。底が2ならビット、自然対数ならナットで測る。[付録F](information.qmd#self-information)
+
+[エントロピー]{#term-entropy}（entropy）
+:   ある分布での情報量を、その分布自身で平均した値。どの候補が出るかの不確かさを表す。[付録F](information.qmd#entropy)
+
+[交差エントロピー損失]{#term-cross-entropy}（こうさエントロピー / cross-entropy loss）
+:   正解にモデルが割り当てた確率の負の対数を、正解の出現割合で平均した値。[付録F](information.qmd#cross-entropy)
+
+[KL ダイバージェンス]{#term-kl}（Kullback–Leibler divergence / 相対エントロピー）
+:   交差エントロピーから正解側のエントロピーを引いた値。分布のずれによる余分な平均損失を表す。[付録F](information.qmd#kl)
+
+[パープレキシティ]{#term-perplexity}（PPL / perplexity）
+:   自然対数で測った1トークンあたりの平均損失を exp に入れた値。毎回均等な何択に相当するかで読む。[第10章](bigram.qmd#か所で採点する)
+
+## 層をつないで学習する {#layers}
+
+[排他的論理和]{#term-xor}（はいたてきろんりわ / XOR）
+:   二つの真偽値のうち、片方だけが真なら真になる規則。4点を一本の直線では分けられない。[第6章](relu.qmd#計算を二段にする)
+
+[ニューロン]{#term-neuron}（neuron）
+:   層の中で一つの出力を受け持つ計算単位。入力に対する重みを一組持つ。[第6章](relu.qmd#計算を二段にする)
+
+[線形層]{#term-linear}（せんけいそう / linear layer）
+:   入力に重み行列を掛ける層。ここではバイアスを加えるアフィン変換も含めて呼ぶ。[第6章](relu.qmd#計算を二段にする)
+
+[隠れ層]{#term-hidden}（かくれそう / hidden layer）
+:   入力と最終出力の間にある層。次の層が使う特徴を作る。[第6章](relu.qmd#計算を二段にする)
+
+[活性化関数]{#term-activation}（かっせいかかんすう / activation function）
+:   線形層の結果に適用する関数。途中に非線形な変換を挟むと、層を重ねて折れ曲がった境界を作れる。[第6章](relu.qmd#負の値だけをゼロにする)
+
+[ReLU]{#term-relu}（レル / rectified linear unit）
+:   負ならゼロ、それ以外なら入力をそのまま返す関数。負の側では傾きもゼロ。[第6章](relu.qmd#負の値だけをゼロにする)
+
+[シグモイド関数]{#term-sigmoid}（sigmoid）
+:   ここでは入力を0と1の間に滑らかに移す関数。2クラスのロジットの差から一方の確率を求められる。[第5章](softmax.qmd#合計を1にそろえる)
+
+[tanh]{#term-tanh}（双曲線正接 / hyperbolic tangent）
+:   入力を−1と1の間に滑らかに移す関数。ゼロを境に出力の符号が変わる。[第6章](relu.qmd#relu-以外なら何が変わるか)
+
+[GELU]{#term-gelu}（Gaussian error linear unit）
+:   入力に、標準正規分布でその値以下となる確率を掛ける関数。ゼロの少し左でも負の値が残る。[第6章](relu.qmd#比較実験-出力が小さいと傾きも小さいか)
+
+[飽和]{#term-saturation}（ほうわ / saturation）
+:   入力をさらに変えても出力がほとんど変化しなくなる状態。傾きも小さくなる。[第6章](relu.qmd#relu-以外なら何が変わるか)
+
+[万能近似定理]{#term-approximation}（ばんのうきんじていり / universal approximation theorem）
+:   適切な活性化関数と十分な幅があれば、閉じた有限区間上の連続関数などを任意の精度で近似できるという定理。学習の成功までは保証しない。[第6章](relu.qmd#relu-以外なら何が変わるか)
+
+[順伝播]{#term-forward}（じゅんでんぱ / forward pass）
+:   入力から各層を順にたどり、予測や損失を計算すること。[第7章](backprop.qmd#行きは予測まで計算する)
+
+[計算グラフ]{#term-graph}（けいさんグラフ / computational graph）
+:   どの値を使って次の値を作ったかを結んだ図。逆にたどると、損失から各重みまでの経路がわかる。[第7章](backprop.qmd#行きは予測まで計算する)
+
+[連鎖律]{#term-chain}（れんさりつ / chain rule）
+:   関数を合成したときの微分の規則。一本道では各段の変化の倍率を掛け、分岐した経路からの寄与は足す。[付録C](calculus.qmd#chain)
+
+[誤差逆伝播]{#term-backprop}（ごさぎゃくでんぱ / backpropagation）
+:   損失から計算グラフを逆向きにたどり、連鎖律を使って各パラメータの勾配を求める方法。[第7章](backprop.qmd#帰りは傾きを掛ける)
+
+[勾配消失]{#term-vanishing}（こうばいしょうしつ / vanishing gradient）
+:   層をさかのぼるにつれて勾配が非常に小さくなり、入力に近い重みが動きにくくなる現象。[第7章](backprop.qmd#少し動かして答え合わせ)
+
+[勾配爆発]{#term-exploding}（こうばいばくはつ / exploding gradient）
+:   逆伝播の途中で勾配が極端に大きくなり、更新が不安定になる現象。[第7章](backprop.qmd#少し動かして答え合わせ)
+
+[自動微分]{#term-autograd}（じどうびぶん / autograd）
+:   実行した演算の微分規則を組み合わせて導関数の値を計算する仕組み。PyTorch では backward で逆向きの計算を始める。[第8章](autograd.qmd#順伝播を記録してもらう)
+
+[初期化]{#term-initialization}（しょきか / initialization）
+:   学習を始める前に重みなどの値を決めること。初期値の散らばりは、層を通る値の大きさに影響する。[第8章](autograd.qmd#一つだけ違う記録を混ぜる)
+
+[ミニバッチ]{#term-batch}（mini-batch）
+:   一度の勾配計算にまとめて使う、訓練用データの一部分。[第8章](autograd.qmd#点ずつ更新する)
+
+[エポック]{#term-epoch}（epoch）
+:   訓練用データを一巡する単位。8件を重複なく2件ずつ使えば、1周で4回更新する。[第8章](autograd.qmd#点ずつ更新する)
+
+[確率的勾配降下法]{#term-sgd}（かくりつてきこうばいこうかほう / SGD / stochastic gradient descent）
+:   無作為に選んだ1件やミニバッチで勾配を見積もり、重みを更新する方法。[第8章](autograd.qmd#点ずつ更新する)
+
+[モメンタム]{#term-momentum}（momentum）
+:   過去の更新方向を少しずつ減衰させて残し、今の勾配と合わせて進む方法。[第8章](autograd.qmd#点ずつ更新する)
+
+[Adam]{#term-adam}（adaptive moment estimation）
+:   勾配とその二乗の移動平均を使い、パラメータごとに更新の大きさを調整する方法。[第8章](autograd.qmd#点ずつ更新する)
+
+## 文を数とベクトルにする {#text}
+
+[トークン]{#term-token}（token）
+:   モデルが一度に受け取ったり予測したりする単位。ここでは句点も含め、1文字を1個とする。[第9章](tokens.qmd#文字に番号を付ける)
+
+[語彙]{#term-vocab}（ごい / vocabulary）
+:   扱えるトークンの一覧。第9章の例では、11文字が次の文字の候補になる。[第9章](tokens.qmd#文字に番号を付ける)
+
+[トークン ID]{#term-id}（識別番号 / token ID）
+:   語彙の中でトークンに割り当てた番号。番号が近くても意味が近いとは限らない。[第9章](tokens.qmd#文字に番号を付ける)
+
+[特殊トークン]{#term-special}（とくしゅトークン / special token）
+:   文の始まりや終わりなど、本文の文字とは別の役割を表す記号。[第9章](tokens.qmd#文を先に分けてから切り出す)
+
+[パディング]{#term-padding}（padding）
+:   短い列に専用の記号を足し、複数の列の長さをそろえる操作。[第9章](tokens.qmd#文を先に分けてから切り出す)
+
+[サブワード]{#term-subword}（subword）
+:   単語をさらに分けたまとまり。未知の単語でも、既知の断片に分けて扱える場合がある。[第9章](tokens.qmd#分け方を一つ変える)
+
+[BPE]{#term-bpe}（byte pair encoding / バイト対符号化）
+:   隣り合う記号の組を数え、頻繁に現れる組を一つの単位にまとめる操作を繰り返す方法。[第9章](tokens.qmd#どの文字をまとめるかを回数で決める)
+
+[言語モデル]{#term-language-model}（げんごモデル / language model）
+:   トークン列の確率を扱うモデル。本書では、ここまでの列を条件に次のトークンの確率を出す。[第10章](bigram.qmd#隣同士を数える)
+
+[N-gram]{#term-ngram}（エヌグラム）
+:   連続する N 個のトークンの並び。次の文字を予測するモデルでは直前の N−1 個を手がかりにする。[第10章](bigram.qmd#何文字まで数えるか)
+
+[バイグラム]{#term-bigram}（bigram / 2-gram）
+:   隣り合う2個の組。「が」の次の文字を数えるとき、さらに前の「猫」と「犬」は区別しない。[第10章](bigram.qmd#隣同士を数える)
+
+[加算スムージング]{#term-smoothing}（かさんスムージング / additive smoothing）
+:   各候補の回数に同じ正の数を足してから割合を求める方法。観測していない組にも確率が残る。[第10章](bigram.qmd#見たことのない組に少し残す)
+
+[埋め込み]{#term-embedding}（うめこみ / embedding）
+:   離散的な ID をベクトルで表したもの。表の対応する行を取り出し、その成分も学習によって調整できる。[第11章](embedding.qmd#番号で行を引く)
+
+[one-hot 表現]{#term-one-hot}（ワンホット / one-hot encoding）
+:   選んだ ID の位置だけ1、ほかは0にしたベクトル。これを左から埋め込み表に掛けると、その行が残る。[第11章](embedding.qmd#番号で行を引く)
+
+[多層パーセプトロン]{#term-mlp}（MLP / multilayer perceptron）
+:   全結合の層と活性化関数を重ねたネットワーク。ここでは直前2文字の埋め込みをつないで受け取る。[第11章](embedding.qmd#埋め込みも学習する)
+
+[コサイン類似度]{#term-cosine}（cosine similarity）
+:   ゼロでない二つのベクトルの内積を、長さの積で割った値。同じ向きなら1、直角なら0。[第11章](embedding.qmd#ベクトルが似ているとはどういうことか)
+
+[Word2Vec]{#term-word2vec}（CBOW / Skip-gram）
+:   周辺語から中心語を当てたり、その逆を行ったりして、単語のベクトルを学習する手法。[第11章](embedding.qmd#ベクトルが似ているとはどういうことか)
+
+[主成分分析]{#term-pca}（しゅせいぶんぶんせき / PCA / principal component analysis）
+:   データのばらつきが大きい方向を順に直交する軸として選ぶ方法。埋め込みを2次元の図にするのにも使える。[第11章](embedding.qmd#ベクトルが似ているとはどういうことか)
+
+## 続きを選ぶ {#generation}
+
+[生成]{#term-generation}（せいせい / generation）
+:   予測からトークンを選び、列に加えて次の入力にする操作を繰り返すこと。[第12章](generation.qmd#正解を渡すのはいつか)
+
+[貪欲法]{#term-greedy}（どんよくほう / greedy decoding）
+:   毎回いちばん確率の高い候補を選ぶ方法。続き全体の確率が最大になるとは限らない。[第12章](generation.qmd#まず一番大きいものを選ぶ)
+
+[サンプリング]{#term-sampling}（sampling）
+:   確率に応じて候補を抽選すること。同じ書き出しでも別の文ができることがある。[第12章](generation.qmd#まず一番大きいものを選ぶ)
+
+[ビームサーチ]{#term-beam}（beam search）
+:   途中までの列を複数残し、次の文字を足した候補を採点して絞っていく方法。[第12章](generation.qmd#まず一番大きいものを選ぶ)
+
+[温度]{#term-temperature}（おんど / temperature）
+:   softmax の前にロジットを割る正の数。小さいほど上位に集中し、大きいほど一様な分布に近づく。[第12章](generation.qmd#比較実験-温度を上げると2位はどうなるか)
+
+[Top-k]{#term-top-k}（トップケー / top-k sampling）
+:   確率の上位 k 個を残し、合計を1に直して抽選する方法。[第12章](generation.qmd#くじに入れる候補を決める)
+
+[Top-p]{#term-top-p}（トップピー / nucleus sampling）
+:   確率の高い順に足し、累積が p 以上になるまでの候補を残して抽選する方法。残る個数は毎回変わり得る。[第12章](generation.qmd#くじに入れる候補を決める)
+
+## Attention と Transformer {#transformer}
+
+[Attention]{#term-attention}（注意機構 / アテンション）
+:   問い合わせと参照先を照合し、得られた配分で各位置の値を混ぜる仕組み。[第13章](attention.qmd#同じ文字から三つの役を作る)
+
+[Self-Attention]{#term-self-attention}（自己注意 / セルフアテンション）
+:   同じ入力列から問い合わせ、キー、値を作る Attention。文の中の各位置がほかの位置を参照できる。[第13章](attention.qmd#同じ文字から三つの役を作る)
+
+[Q]{#term-query}（Query / クエリ / 問い合わせ）
+:   情報を受け取る側のベクトル。各参照先の K との相性を測る。[第13章](attention.qmd#同じ文字から三つの役を作る)
+
+[K]{#term-key}（Key / キー）
+:   参照される側が照合に使うベクトル。Q と内積を取り、どれくらい参照するかを決める材料にする。[第13章](attention.qmd#鳴から見た1行を計算する)
+
+[V]{#term-value}（Value / バリュー / 値）
+:   参照先から実際に受け取る内容。Q と K を固定して V だけ変えると、配分は同じでも混ぜた結果は変わる。[第13章](attention.qmd#v-だけを変えると)
+
+[Attention の重み]{#term-attention-weight}（attention weights）
+:   問い合わせごとに計算する参照先への配分。学習で保存する重み行列と違い、入力が変わると計算し直す。[第13章](attention.qmd#pytorch-で全行を作る)
+
+[因果マスク]{#term-causal}（いんがマスク / causal mask）
+:   各位置から未来の位置を参照できないようにする制約。次の文字を当てる際に正解が見えるのを防ぐ。[第14章](causal-mask.qmd#右上を隠す)
+
+[パディングマスク]{#term-padding-mask}（padding mask）
+:   長さ合わせの記号を参照先から除く仕組み。訓練時には埋めた位置の正解も損失の集計から除く。[第14章](causal-mask.qmd#長さをそろえたときにも隠す場所がある)
+
+[位置埋め込み]{#term-position}（いちうめこみ / position embedding）
+:   位置ごとに用意するベクトル。ここでは文字の埋め込みに足し、同じ文字でも何番目かを区別する。[第14章](causal-mask.qmd#位置にもベクトルを用意する)
+
+[位置エンコーディング]{#term-encoding}（positional encoding）
+:   順番の情報をモデルに伝える表現。正弦や余弦の式で位置に応じた値を作る方法もある。[第14章](causal-mask.qmd#位置にもベクトルを用意する)
+
+[RoPE]{#term-rope}（rotary position embedding）
+:   位置に応じて Q と K を回転し、内積に位置の差が反映されるようにする方法。[第14章](causal-mask.qmd#位置にもベクトルを用意する)
+
+[Transformer]{#term-transformer}（トランスフォーマー）
+:   Attention と位置ごとの変換を組み合わせたブロックを基本単位にするモデル。ここでは文字ごとに次の文字のスコアを出す。[第15章](transformer.qmd#ブロックをコードにする)
+
+[Multi-Head Attention]{#term-multi-head}（マルチヘッドアテンション / MHA）
+:   複数組の Q、K、V で別々に配分を計算し、各組の出力をつないで変換する仕組み。各組をヘッドと呼ぶ。[第15章](transformer.qmd#二つのヘッドに分ける)
+
+[残差接続]{#term-residual}（ざんさせつぞく / residual connection）
+:   変換した値に元の入力を足す経路。変換部分がゼロでも入力がそのまま次へ届く。[第15章](transformer.qmd#元の値に足して戻す)
+
+[フィードフォワードネットワーク]{#term-ffn}（FFN / feed-forward network）
+:   このブロックでは位置ごとに同じ重みで特徴を変換する部分。別の位置とはここでは混ぜない。[第15章](transformer.qmd#元の値に足して戻す)
+
+[正規化]{#term-normalization}（せいきか / normalization）
+:   基準に合わせて値の尺度を整えること。何をひとまとまりにするかで結果が変わる。[正則化](#term-regularization)も参照。[第15章](transformer.qmd#各計算の前に値を整える)
+
+[LayerNorm]{#term-layernorm}（層正規化 / layer normalization）
+:   ここでは同じ位置の特徴の平均と分散で値を整え、成分ごとに学習できる倍率とずれを適用する層。[第15章](transformer.qmd#各計算の前に値を整える)
+
+[Pre-Norm]{#term-pre-norm}（プレノルム）
+:   残差接続の枝で、Attention や FFN に入る前に正規化する配置。[第15章](transformer.qmd#各計算の前に値を整える)
+
+[Post-Norm]{#term-post-norm}（ポストノルム）
+:   変換した値を元の入力に足し戻した後に、全体を正規化する配置。[第15章](transformer.qmd#各計算の前に値を整える)
+
+[RMSNorm]{#term-rmsnorm}（root mean square normalization）
+:   平均を引かず、成分の二乗平均の平方根を基準に大きさをそろえる正規化。[第15章](transformer.qmd#各計算の前に値を整える)
+
+[SwiGLU]{#term-swiglu}（Swish gated linear unit）
+:   一方の経路を Swish 関数に通し、もう一方の出力と成分ごとに掛ける仕組み。FFN の途中に使える。[第15章](transformer.qmd#各計算の前に値を整える)
+
+[デコーダー型]{#term-decoder}（decoder-only）
+:   本書では一つの列の見えている部分だけを使い、順に続きを予測する構成。[第15章](transformer.qmd#ブロックをコードにする)
+
+## 学習の管理と比較 {#experiments}
+
+[学習率スケジューラ]{#term-scheduler}（learning rate scheduler）
+:   更新回数や検証結果などに応じて学習率を変える仕組み。[第16章](comparison.qmd#位置をまとめて学習する)
+
+[ウォームアップ]{#term-warmup}（warmup）
+:   学習の初めに小さな学習率から出発し、何回かかけて予定の値まで上げる手順。[第16章](comparison.qmd#位置をまとめて学習する)
+
+[チェックポイント]{#term-checkpoint}（checkpoint）
+:   学習途中の状態を保存したもの。学習を再開するなら重みに加え、更新方法が持つ履歴なども保存する。[第16章](comparison.qmd#位置をまとめて学習する)
+
+[アブレーション実験]{#term-ablation}（ablation study）
+:   モデルの一部や入力の手がかりを取り除いて比較し、その部分が結果にどう効いたかを調べる実験。[第16章](comparison.qmd#文頭が効いたことをどう確かめるか)
+
+[スケーリング]{#term-scaling}（scaling）
+:   パラメータ数やデータ量、計算量などの規模を変え、損失や性能の変化を調べること。[第16章](comparison.qmd#比較実験-何文字見えたら猫と犬を区別できるか)

@@ -37,6 +37,7 @@ book:
     - exponents.qmd
     - information.qmd
     - array-guide.qmd
+    - glossary.qmd
 
 lang: ja
 format:

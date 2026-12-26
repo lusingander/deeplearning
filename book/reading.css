@@ -93,3 +93,29 @@ math[display="block"] {
 @media print {
   .sweep-panel input { display: none; }
 }
+
+/* 用語集の絞り込みと見出し語 */
+#term-filter {
+  padding: .8rem 1rem;
+  border: 1px solid #a9c5cb;
+  border-radius: .5rem;
+  background: #f6fafb;
+  color: #19334d;
+}
+#term-filter label { font-weight: 600; }
+#term-filter input { min-width: 0; }
+#term-filter output { font-size: .9rem; }
+main:has(#term-filter) dt {
+  margin-top: 1.2rem;
+  font-weight: normal;
+}
+dt [id^="term-"] {
+  color: #155e73;
+  font-weight: 700;
+  scroll-margin-top: 5rem;
+}
+dt [id^="term-"]:target { background: #fff1bb; }
+main:has(#term-filter) dd a { white-space: nowrap; }
+@media print {
+  #term-filter { display: none; }
+}
