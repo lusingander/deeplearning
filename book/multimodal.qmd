@@ -54,7 +54,7 @@ def align(order):
 normal = align([0, 1])
 flipped = align([1, 0])
 for mat in (normal, flipped):
-    print([texts[i] for i in mat.argmax(1).tolist()])
+    print("・".join(texts[i] for i in mat.argmax(1).tolist()))
 assert normal.argmax(1).tolist() == normal.argmax(0).tolist() == [0, 1]
 assert flipped.argmax(1).tolist() == [1, 0]
 ```

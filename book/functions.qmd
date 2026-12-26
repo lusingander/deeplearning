@@ -58,7 +58,8 @@ results = []
 for args in cases:
     raw = json.dumps({"name": "stock", "arguments": args})
     results.append(dispatch(raw))
-print(results)
+for result in results:
+    print(result)
 assert calls == ["猫の一日", "犬の一日"]
 assert results[1:] == ["引数エラー", "引数エラー", "該当なし"]
 assert dispatch("{}") == dispatch("{") == "形式エラー"

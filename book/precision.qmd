@@ -28,7 +28,8 @@ x = torch.tensor([1.001, 100000.])
 steps = []
 for dtype in types:
     y = x.to(dtype)
-    print(dtype, y.float().tolist(), y.element_size())
+    print(str(dtype).split(".")[-1], y.element_size(),
+          f"{y[0].item():.6f}", f"{y[1].item():g}")
     steps.append(torch.finfo(dtype).eps)
 assert x.half()[0] > 1 and x.bfloat16()[0] == 1
 assert torch.isinf(x.half()[1]) and torch.isfinite(x.bfloat16()[1])

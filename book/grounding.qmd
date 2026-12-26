@@ -43,7 +43,8 @@ def evaluate(data):
 counts = evaluate(rows)
 fixed = rows.copy()
 fixed[2] = ("B", "B", "18時", True)
-print(counts, evaluate(fixed))
+print(counts)
+print(evaluate(fixed))
 assert counts == [(2, 3), (1, 3), (1, 2)]
 assert evaluate(fixed) == [(2, 3), (2, 3), (1, 2)]
 ```

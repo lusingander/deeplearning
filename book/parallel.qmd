@@ -47,7 +47,7 @@ fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
 bars = ax.bar(["1", "5", "30"], traffic,
               color=["#176c82", "#b5431d"])
 ax.set_ylabel("Bytes transferred")
-ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.bar_label(bars, fmt="%.0f", padding=3)
 ax.margins(y=.24)
 ax.set_xlabel("Rows per call")
 plt.show()

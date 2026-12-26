@@ -49,7 +49,8 @@ runs = []
 for book in [("東館", True), ("西館", True), ("東館", False)]:
     catalog["猫の一日"] = book
     runs.append(run("猫の一日", "日曜"))
-    print(*runs[-1])
+    print(runs[-1][0])
+    print(" → ".join(runs[-1][1]))
 assert [s for s, _ in runs] == ["現在は在庫あり・当日開館", "休館", "貸出中"]
 catalog["猫の一日"] = ("東館", True)
 assert run("猫の一日", "日曜", 1)[0] == "照会上限"
