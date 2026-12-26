@@ -1,0 +1,83 @@
+# D-3　画像を四つのトークンにする {.unnumbered}
+
+8行8列の絵を、左上、右上、左下、右下に切ります。四つの切れ端を封筒に入れて混ぜてしまいました。元の位置を書いていなければ、どの切れ端が上にあったかわかるでしょうか。
+
+## 文字の表を、小さな画像の変換に替える
+
+**Vision Transformer（ViT）** では、画像を一定サイズの小領域（パッチ）に切り、各領域をベクトルに変えます。今回は4行4列のパッチを1列16成分に並べ、全パッチに同じ線形層を適用して8成分にします。
+
+| 処理 | 1枚あたりの形 |
+|:---|:---|
+| 画素を並べ直す | 4パッチ × 16画素 |
+| 線形層を通す | 4位置 × 8成分 |
+| 分類用の印を先頭に加える | 5位置 × 8成分 |
+
+分類用の印を **CLS トークン** と呼びます。この位置に画像全体の情報を集めます。[第15章](transformer.qmd)では先頭から未来を見せませんでした。画像分類では最初から全体を渡すので、先頭から全パッチを参照させます。
+
+## 比較実験　切れ端の入れ替えを検出できるか
+
+左上と右上の2枚を交換します。画像と位置の対応を見たいので、位置ベクトルは場所に固定します。学習前の同じ Attention で、位置情報の有無による CLS の変化を測ります。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+from torch import nn
+
+torch.manual_seed(15)
+torch.set_num_threads(1)
+img = torch.zeros(8, 8)
+img[:, 1] = 1
+tiles = img.unfold(0, 4, 4).unfold(1, 4, 4).reshape(4, 4, 4)
+embed = nn.Linear(16, 8)
+cls = torch.randn(1, 8)
+pos = torch.randn(5, 8)
+attn = nn.MultiheadAttention(8, 2, batch_first=True)
+
+@torch.no_grad()
+def read(patches, use_pos):
+    h = torch.cat([cls, embed(patches.flatten(1))])
+    h = (h + use_pos*pos).unsqueeze(0)
+    return attn(h, h, h)[0][0, 0]
+
+moved = tiles[[1, 0, 2, 3]]
+gaps = [(read(tiles, k) - read(moved, k)).abs().max().item()
+        for k in [0, 1]]
+print([round(d, 6) for d in gaps])
+assert gaps[0] < 1e-6 and gaps[1] > 1e-4
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "切り分けた画像を元の形に戻して並べる"
+#| fig-alt: "左の画像は縦線が上下につながる。右は上の2パッチを交換したので上半分の線だけが右にずれている。"
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(1, 2, figsize=(4, 2.3), layout="constrained")
+for ax, t, title in zip(axes, [tiles, moved], ["Original", "Swapped"]):
+    a = t.reshape(2, 2, 4, 4).transpose(1, 2).reshape(8, 8)
+    ax.imshow(a, cmap="gray", interpolation="nearest")
+    ax.axvline(3.5, color="#ea872e")
+    ax.axhline(3.5, color="#ea872e")
+    ax.set(title=title, xticks=[], yticks=[])
+plt.show()
+```
+
+位置を入れなければ、先頭の Q から見たとき、K と V の組が一緒に入れ替わるだけです。足す順番を変えても加重和は同じです。位置を足すと、白い線がどの場所と組になったかが変わり、出力にも差が出ます。
+
+ここで試したのは ViT の入口と1回の Attention です。差が出ることは「区別する材料がある」という意味です。正しいクラスを答えるには、分類層を足して学習する工程が残ります。
+
+## 演習
+
+1. パッチの一辺を2にすると CLS を含めていくつの位置になりますか。
+2. 位置ベクトルもパッチと一緒に動かしたらどうなりますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+縦横4個ずつなので16パッチ、先頭を足して17位置です。1ヘッドのスコアは25個から289個に増えます。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+位置を足し終えたベクトルの並び替えに戻るため、この実験の CLS は丸めの範囲で一致します。
+:::
+
+**さらに読む**　[Vision Transformer の原論文](https://arxiv.org/abs/2010.11929)

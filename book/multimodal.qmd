@@ -1,0 +1,103 @@
+# D-6　画像と説明文を同じ場所に並べる {.unnumbered}
+
+「白い縦線」という検索欄の文字から、[D-1](pixels.qmd)の画像を選びたいとします。文字の ID と画素の明るさを掛けても、何を比べたのかわかりません。二つを同じ長さの矢印に直し、**組になっていた画像と文の向きが近づくように学習する** ことを考えます。
+
+## どの組が正解かを表にする
+
+画像、文章、音声など、異なる種類の情報を組み合わせるモデルを **マルチモーダルモデル** と呼びます。ここでの画像側は縦と横の強さを2成分にします。文章側は、説明文の一覧から対応する行を引きます。両方を3成分に変換し、長さを1にします。
+
+| 画像と説明文 | 白い縦線 | 白い横線 |
+|:---|:---:|:---:|
+| 縦の画像 | 正解 | 別の組 |
+| 横の画像 | 別の組 | 正解 |
+
+画像から文を探すときは横に、文から画像を探すときは縦に見ます。どちらも正解は対角線です。コサイン類似度を温度で割ってロジットとし、[第5章](softmax.qmd)の交差エントロピーを両方向で平均します。こうして対応する組を他の組から区別する方法は **対照学習** の一例です。
+
+## 比較実験　対応表を入れ替えると何を覚えるか
+
+同じ初期値から始め、右側の条件だけ説明文を逆にして教えます。評価するときはどちらも「白い縦線」「白い横線」の順で表を読みます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+torch.set_num_threads(1)
+texts = ["白い縦線", "白い横線"]
+images = torch.zeros(2, 8, 8)
+images[0, :, 3] = 1
+images[1, 3, :] = 1
+features = torch.stack([images.sum(1).amax(1),
+                        images.sum(2).amax(1)], dim=1) / 8
+
+def align(order):
+    torch.manual_seed(12)
+    visual = nn.Linear(2, 3, bias=False)
+    words = nn.Embedding(len(texts), 3)
+    opt = torch.optim.Adam([*visual.parameters(), *words.parameters()], lr=.05)
+    ids = torch.arange(len(texts))
+    def similarity():
+        u = F.normalize(visual(features), dim=1)
+        v = F.normalize(words(ids), dim=1)
+        return u @ v.T
+    for _ in range(100):
+        logits = similarity()[:, order] / .2
+        loss = (F.cross_entropy(logits, ids) +
+                F.cross_entropy(logits.T, ids)) / 2
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    return similarity().detach()
+
+normal = align([0, 1])
+flipped = align([1, 0])
+for mat in (normal, flipped):
+    print([texts[i] for i in mat.argmax(1).tolist()])
+assert normal.argmax(1).tolist() == normal.argmax(0).tolist() == [0, 1]
+assert flipped.argmax(1).tolist() == [1, 0]
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ目盛りで二つの類似度表を描く"
+#| fig-alt: "正しい組で学んだ左側は対角線の類似度が高い。説明を逆にした右側は対角線の外が高くなる。"
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(1, 2, figsize=(4.8, 2.7), layout="constrained")
+for ax, data, label in zip(axes, [normal, flipped], ["Paired", "Swapped"]):
+    ax.imshow(data, cmap="RdBu", vmin=-1, vmax=1)
+    ax.set(title=label, xlabel="Text", xticks=[0, 1], xticklabels=["V", "H"],
+           yticks=[0, 1], yticklabels=["V", "H"])
+    for i in range(2):
+        for j in range(2):
+            v = data[i, j].item()
+            ax.text(j, i, f"{v:.2f}", color="white" if abs(v)>.55 else "black",
+                    ha="center", va="center")
+axes[0].set_ylabel("Image")
+plt.show()
+```
+
+V は縦、H は横です。青いほど近い組です。右のモデルも与えられた組をよく覚えました。人が期待した対応に反するのは、正解として渡したペアが逆だからです。
+
+## 検索と説明文の生成の間
+
+このコードで学習した文は2件分の ID です。「縦に伸びる線」と言い換えても、そのままでは ID がありません。CLIP のように文章側にも複数のトークンを読むモデルを使うと、新しい文にもベクトルを計算でき、画像との対応を測れます。初めての言い回しがどのくらい通じるかは別に評価します。
+
+候補文を選ぶ仕事から一歩進めて、説明文を自由に書かせたいなら、画像の特徴を条件にして次の文字や単語を出す仕組みが必要になります。[第16章](comparison.qmd)の「ここまでの文字」に、[D-3](vision-transformer.qmd)の画像トークンも加えると考えてみてください。どの入力を見せ、どの位置を正解とするかという問いに戻ってきます。
+
+## 演習
+
+1. 画像を1枚、文を1件だけにすると、上の交差エントロピーはいくらになりますか。
+2. 縦線の写真が2枚あり、どちらにも同じ説明が付く場合、対角線以外を全て誤りにすると何が起こりますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+候補が一つなら確率は必ず1で、損失は0です。この比較の仕方では別の組から区別する手がかりがありません。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+正しい組まで遠ざける方向に働きます。複数の対応を正解として扱うか、同じ意味の組を別の候補として競わせない分け方を検討します。
+:::
+
+**さらに読む**　[画像とテキストを対応付ける CLIP](https://arxiv.org/abs/2103.00020)

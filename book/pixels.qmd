@@ -1,0 +1,78 @@
+# D-1　白黒の線を数の表に戻す {.unnumbered}
+
+真っ黒な8行8列の紙に白い線を1本引きます。上から下まで引いた紙と、左から右まで引いた紙。白い点を数えるだけで、どちらが縦線か当てられるでしょうか。
+
+## 画像の軸に名前を付ける
+
+画像の小さな1マスを **画素** と呼びます。ここでは黒を0、白を1とします。明るさだけを記録するなら、各画素に一つの数で足ります。赤・緑・青を別々に持つなら三つ。この種類を数える軸が **チャンネル** です。
+
+| 軸 | 今回の長さ | 意味 |
+|:---|---:|:---|
+| N | 2 | 画像の枚数 |
+| C | 1 | チャンネル数 |
+| H | 8 | 高さ、行数 |
+| W | 8 | 幅、列数 |
+
+[第8章](autograd.qmd)と同じテンソルに入れます。縦線なら列番号を固定し、行は全部使います。0から数えて3番目の列は、左から4列目です。
+
+## 比較実験　同じ8点を別の軸で足す
+
+まず画面全体の和を出し、次に行ごと、列ごとに足します。縦線では最も明るい列に8個の白が集まり、各行には1個ずつしかありません。横線なら逆です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+
+images = torch.zeros(2, 1, 8, 8)
+images[0, 0, :, 3] = 1
+images[1, 0, 3, :] = 1
+cols = images.sum(dim=2)  # 高さを消し、列を残す
+rows = images.sum(dim=3)
+logits = torch.cat([cols.amax(-1), rows.amax(-1)], dim=1)
+print(images.sum(dim=(1, 2, 3)).tolist())
+print(logits.tolist())
+assert logits.tolist() == [[8, 1], [1, 8]]
+assert logits.argmax(1).tolist() == [0, 1]
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "画素と列の合計を重ねて読む"
+#| fig-alt: "左の縦線は4列目の合計だけ8。右の横線は全ての列の合計が1。"
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(2, 2, figsize=(4, 3.4),
+                         height_ratios=[2, 1], layout="constrained")
+for j, title in enumerate(["Vertical", "Horizontal"]):
+    ax = axes[0, j]
+    ax.imshow(images[j, 0], cmap="gray", interpolation="nearest", aspect="auto")
+    ax.set(title=title, xticks=[], yticks=[])
+    ax = axes[1, j]
+    ax.bar(range(8), cols[j, 0], color="#176c82")
+    ax.set(xlim=(-.5, 7.5), ylim=(0, 8), xticks=[0, 3, 7], yticks=[0, 8])
+plt.show()
+```
+
+左下の棒は1本だけ高く、右下は同じ高さの棒が8本です。全体を一つの数に縮めると失われる並び方が、軸を一つ残すと見えました。
+
+## 分類の出口は同じ
+
+出力は2枚 × 2クラスです。[第5章](softmax.qmd)のように、縦を0、横を1として正解の列を指定できます。ここではスコアを作る規則を手で書いたので、値が大きいからといって現実の写真でも確信を持てるわけではありません。斜めの線や途中で切れた線にも使うなら、どんな特徴を見ればよいでしょう。
+
+次は局所的な並びを読む小さな窓を用意し、その中の重みを学習させます。
+
+## 演習
+
+1. 白を255で表したまま同じ計算をすると、縦線のスコアはどうなりますか。
+2. 左上から右下までの対角線ではどうなりますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+(2040, 255) です。順位は変わりませんが、softmax の前の差が255倍になるので、確率の偏りは変わります。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+全ての列と行に白が1個ずつなので (1, 1) です。先頭を選ぶ実装で縦と出ても、二つのスコアは同点です。
+:::
+
+**さらに読む**　[画素の値と軸を変換する ToTensor](https://docs.pytorch.org/vision/stable/generated/torchvision.transforms.ToTensor.html)

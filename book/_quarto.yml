@@ -52,6 +52,14 @@ book:
         - functions.qmd
         - agent.qmd
         - grounding.qmd
+    - part: "発展編D　言語以外への応用"
+      chapters:
+        - pixels.qmd
+        - convolution.qmd
+        - vision-transformer.qmd
+        - autoencoder.qmd
+        - diffusion.qmd
+        - multimodal.qmd
   appendices:
     - symbols.qmd
     - linear-algebra.qmd

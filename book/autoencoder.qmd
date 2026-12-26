@@ -1,0 +1,83 @@
+# D-4　元の画像を復元するには何を残すか {.unnumbered}
+
+[D-2](convolution.qmd)では、線がどこにあっても縦と答えられれば正解でした。今度の正解は **入力した画像そのもの** です。右の線を左に描き直したら、縦線だとわかっていても失点します。
+
+## 64個の画素を二つの数で表す
+
+左の列に白い縦線、右の列に半分の明るさの縦線を置きます。それぞれの線があるかないかで、画像は4種類です。組み合わせを知っていれば、「左はあるか」「右はあるか」の二つで完全に描き直せます。
+
+**オートエンコーダー** は入力を少数の値に変えるエンコーダーと、その値から元の入力を作り直すデコーダーを組み合わせます。途中の値を **潜在表現** といいます。
+
+| 段階 | 1枚分の形 | 役割 |
+|:---|:---|:---|
+| 入力 | 64 | 8 × 8 の明るさ |
+| 圧縮 | $r$ | どの模様をどれだけ含むか |
+| 復元 | 64 | 各画素の明るさの予測 |
+
+## 比較実験　途中の幅を1から2へ
+
+今回は線形変換だけで作ります。各画素から4枚の平均を引き、ばらつきの大きい方向から $r$ 本を選びます。[第11章](embedding.qmd#ベクトルが似ているとはどういうことか)の主成分分析です。方向を求める計算には特異値分解（SVD）を使います。二乗誤差で測った線形の圧縮と復元を、反復学習なしで試せます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+images = np.zeros((4, 8, 8))
+images[[1, 3], :, 2] = 1
+images[[2, 3], :, 5] = .5
+x = images.reshape(4, 64)
+mean = x.mean(0)
+_, _, directions = np.linalg.svd(x - mean, full_matrices=False)
+
+def reconstruct(r):
+    basis = directions[:r]
+    z = (x - mean) @ basis.T
+    return z @ basis + mean
+
+versions = [reconstruct(r) for r in (1, 2)]
+for out in versions:
+    print(round(np.mean((x - out)**2), 6))
+np.testing.assert_allclose(versions[0][:, 5::8], .25)
+np.testing.assert_allclose(versions[1], x, atol=1e-12)
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ2枚を異なる幅で復元する"
+#| fig-alt: "上は左だけ、下は両方の線がある入力。幅1では右側に同じ薄い線が残る。幅2ではそれぞれの入力を復元する。"
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(2, 3, figsize=(4.4, 3.2), layout="constrained")
+for j, data in enumerate([x] + versions):
+    for i, k in enumerate([1, 3]):
+        ax = axes[i, j]
+        ax.imshow(data[k].reshape(8, 8), cmap="gray", vmin=0, vmax=1,
+                  interpolation="nearest")
+        ax.axis("off")
+    axes[0, j].set_title(["Input", "1 axis", "2 axes"][j])
+plt.show()
+```
+
+中央の列では、入力に右の線があってもなくても明るさ0.25で復元されます。左の線は0から1まで変わり、右の線は0から0.5までしか変わりません。1方向だけ使えるなら、左を残したほうが誤差を多く減らせるためです。
+
+右の8画素だけが0.25ずつ外れるので、1枚あたりの平均二乗誤差は $8\times0.25^2/64=0.0078125$。小さな値に見えても、右の線の有無という情報は完全に失われました。
+
+## 途中の数を好きに選んでもよいか
+
+復元できた4枚の中間を選ぶと、半端な明るさの線も作れます。訓練例にある絵らしいかどうかは、復元の誤差だけでは決まりません。変分オートエンコーダー（VAE）は入力ごとに潜在変数の分布を扱い、そこから標本を取って復元しながら、あらかじめ決めた分布とのずれにも費用を付けます。[付録F の KL ダイバージェンス](information.qmd#kl)がここでも登場します。
+
+## 演習
+
+1. 右の線の明るさだけを0.2に下げると、幅1で復元した右の値はどうなりますか。
+2. この実験から、どんな4枚の画像でも二つの値で線形復元できると言えますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+4枚のうち2枚が0.2、残りは0です。平均は0.1なので、どの画像にも0.1の線が現れます。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+言えません。今回は平均を引いた画像が2方向の組み合わせで書けました。独立に変化する3方向があれば幅2では情報が落ちます。
+:::
+
+**さらに読む**　[Deep Learning 第14章 オートエンコーダー](https://www.deeplearningbook.org/contents/autoencoders.html) ・ [変分オートエンコーダー](https://arxiv.org/abs/1312.6114)

@@ -1,0 +1,102 @@
+# D-2　見たことのない位置で線を探す {.unnumbered}
+
+[D-1](pixels.qmd)の縦線を右に2マスずらしても、人には縦線に見えます。左の列の例だけで学んだモデルにも、同じことができるでしょうか。
+
+## 窓の中で一度だけ計算する
+
+2行2列の窓を画像に重ね、対応する画素と重みを掛けて足します。重みの表を **フィルタ** と呼びます。例えば左の列が白、右の列が黒の窓を考えます。
+
+$$
+\text{入力}\quad\begin{pmatrix}1&0\\1&0\end{pmatrix}
+\qquad
+\text{重み}\quad\begin{pmatrix}1&-1\\1&-1\end{pmatrix}
+$$
+
+答えは2です。上の行が白で下の行が黒なら、$1-1=0$ です。同じ重みを右へ1マス、下へ1マスと動かし、各位置の反応を並べるのがここでの **畳み込み層** です。PyTorch の `Conv2d` はこのようにフィルタを反転せずに計算します。
+
+## 一番強い反応だけ残す
+
+8行8列の画像に、はみ出さない2行2列の窓を置ける場所は7行7列です。各フィルタで最大の反応を一つ取り出す **最大プーリング** を使えば、どこにあったかを捨てて、どれくらい強く反応したかを残せます。
+
+| モデル | 重みの持ち方 | 重みとバイアス |
+|:---|:---|---:|
+| 全結合 | 64画素それぞれに2個 | 130 |
+| 畳み込み | 4画素の窓を2種類 | 10 |
+
+## 比較実験　画像を分ける基準を位置にする
+
+列または行が1、2、3の6枚を訓練用に、4、5、6の6枚を検証用にします。どちらも縦と横が半々です。両モデルとも初期値を小さな乱数にし、同じ画像で100回更新します。窓の数値も学習します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+from torch import nn
+
+torch.set_num_threads(1)
+torch.manual_seed(8)
+
+def dataset(positions):
+    a = torch.zeros(len(positions)*2, 1, 8, 8)
+    for i, pos in enumerate(positions):
+        a[2*i, 0, :, pos] = 1
+        a[2*i+1, 0, pos, :] = 1
+    return a, torch.arange(len(a)) % 2
+
+x, y = dataset([1, 2, 3])
+vx, vy = dataset([4, 5, 6])
+dense = nn.Sequential(nn.Flatten(), nn.Linear(64, 2))
+conv = nn.Sequential(nn.Conv2d(1, 2, 2), nn.AdaptiveMaxPool2d(1),
+                     nn.Flatten())
+acc = []
+for net in (dense, conv):
+    layer = net[1] if net is dense else net[0]
+    nn.init.normal_(layer.weight, std=.02)
+    nn.init.zeros_(layer.bias)
+    opt = torch.optim.Adam(net.parameters(), lr=.05)
+    for _ in range(100):
+        opt.zero_grad()
+        loss = nn.functional.cross_entropy(net(x), y)
+        loss.backward()
+        opt.step()
+    acc.append([int((net(a).argmax(1) == b).sum())
+                for a, b in [(x, y), (vx, vy)]])
+    print(sum(p.numel() for p in net.parameters()), acc[-1])
+assert acc[0][0] == 6 and acc[1] == [6, 6]
+assert acc[0][1] < acc[1][1]
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "正解した枚数を並べる"
+#| fig-alt: "訓練では両方が全問正解。位置をずらすと全結合の正解数が落ち、畳み込みは全問正解。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+for j, (label, c) in enumerate([("Train", "#176c82"), ("New", "#b5431d")]):
+    bars = ax.bar([j*.37, 1+j*.37], [v[j] for v in acc], .36, color=c, label=label)
+    ax.bar_label(bars)
+ax.set_xticks([.185, 1.185], ["Dense", "Conv + max"])
+ax.set(ylim=(0, 9), ylabel="Correct / 6")
+ax.legend(ncol=2, fontsize=8)
+plt.show()
+```
+
+図の橙色が検証用です。全結合層は「左側のいずれかの列が白い」という手がかりでも訓練例を区別できます。検証では、その列の外に線が移りました。畳み込みと最大プーリングでは、内側で線をずらしても窓に現れる模様の種類は同じです。
+
+この例では位置を捨てることが有利でした。「線が左右のどちらにあるか」を問えば、同じ性質が不利になります。モデルの選択には、何が変わっても答えが同じであってほしいかが関係します。
+
+## 演習
+
+1. 窓を3行3列にすると、出力の縦横とパラメータ数はどうなりますか。
+2. 訓練にも検証にも同じ位置の画像を入れると何が測れませんか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+1マスずつ動かすと6行6列です。2フィルタとバイアスで $(9+1)\times2=20$ 個です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+見ていない位置への汎化です。画素まで同じ画像が両方に入れば、位置を覚えるだけで正解できます。
+:::
+
+**さらに読む**　[画像に対する畳み込みの計算](https://d2l.ai/chapter_convolutional-neural-networks/conv-layer.html)
