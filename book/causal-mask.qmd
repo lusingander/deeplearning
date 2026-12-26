@@ -225,3 +225,5 @@ assert abs(after[40].sum().item() - .86) < .001
 ```
 
 次はヘッドを二つに増やし、混ぜた後にも重みを使った計算を加えます。モデル全体を通した後でも、同じ検査に通るでしょうか？
+
+**付録で確認**　[位置ごとに正解を並べる方法](array-guide.qmd#classification) ・ [用語「因果マスク」](glossary.qmd#term-causal)

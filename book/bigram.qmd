@@ -234,3 +234,5 @@ assert (9 * errors[:, 0] + errors[:, 1]).argmin().item() == 1
 ```
 
 冒頭の表の上2行を使えるように、次は窓をもう1文字だけ左に広げます。入力の組が増えたとき、第2部のニューラルネットワークをどう使えるでしょうか？
+
+**付録で確認**　[条件付き確率の分母](probability.qmd#conditional) ・ [用語「加算スムージング」](glossary.qmd#term-smoothing)

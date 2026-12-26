@@ -246,3 +246,5 @@ np.testing.assert_allclose(b - .1 * trace(-1)[1], -.194, atol=.0005)
 ```
 
 層を増やすたびに帰りの式まで書くのは大変です。次は、この数値を答え合わせに使って、帰りの計算を PyTorch に任せます。
+
+**付録で確認**　[連鎖律の掛け算](calculus.qmd#chain) ・ [用語「誤差逆伝播」](glossary.qmd#term-backprop)

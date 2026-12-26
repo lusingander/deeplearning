@@ -224,3 +224,5 @@ assert not torch.isclose(new_scores.softmax(-1), weights).any()
 ```
 
 重みの表の1行目にも「が」と「鳴」の取り分があります。「猫」から次の「が」を当てるはずの位置で、すでに答えが見えています。次はこの抜け道をふさぎます。
+
+**付録で確認**　[K を転置する理由](linear-algebra.qmd#attention-product) ・ [用語「Attention の重み」](glossary.qmd#term-attention-weight)

@@ -253,3 +253,5 @@ assert net.ff[0](net.token(ids)).shape == (2, 3, 16)
 ```
 
 因果マスクは働きました。ただし、重みはまだ初期値です。最後に[第9章](tokens.qmd)の6文でこの843個を更新し、1文字の表、2文字の MLP と比べます。
+
+**付録で確認**　[平均と分散を取る軸](array-guide.qmd#reduce) ・ [用語「残差接続」](glossary.qmd#term-residual)

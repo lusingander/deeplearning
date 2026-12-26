@@ -251,3 +251,5 @@ np.testing.assert_allclose(-np.log(softmax(np.array([[2., 3., 0.]]))[0, 1]),
 ```
 
 A と B のロジットが並ぶのは $wx=y$ という直線の上です。次は選択肢を二つに絞り、**どう直線を引いても分けられない4点**を考えます。
+
+**付録で確認**　[ロジットから損失を計算する手順](exponents.qmd#logsumexp) ・ [用語「交差エントロピー」](glossary.qmd#term-cross-entropy)

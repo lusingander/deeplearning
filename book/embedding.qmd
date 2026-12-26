@@ -277,3 +277,5 @@ torch.testing.assert_close(axes @ axes.T, torch.eye(2))
 ```
 
 「猫が」の次に「鳴」を選んだら、次の窓は「が鳴」です。ここから先は、正解の列がなくても続けられそうです。
+
+**付録で確認**　[ベクトルの長さと向き](linear-algebra.qmd#dot) ・ [用語「埋め込み」](glossary.qmd#term-embedding)

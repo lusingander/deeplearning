@@ -216,3 +216,5 @@ assert not ids[:-0] and ids[0:] == ids
 ```
 
 「猫が」と「犬が」はどちらも最後の ID が2です。最後の1文字だけを使うと、どんな予測ができるでしょうか？
+
+**付録で確認**　[位置と ID の数え方](symbols.qmd#indices) ・ [用語「トークン」](glossary.qmd#term-token)

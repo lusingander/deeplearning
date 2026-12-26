@@ -252,3 +252,5 @@ assert slope_of(gelu_value, -1.) < 0
 ```
 
 4点を分けられる重みを今回は手で選びました。学習で見つけるには、最後の損失から、手前の $x-y$ を作る重みまで戻る必要があります。途中に ReLU があっても、傾きをたどれるでしょうか？
+
+**付録で確認**　[ReLU の角での数値微分](calculus.qmd#finite-difference) ・ [用語「活性化関数」](glossary.qmd#term-activation)
