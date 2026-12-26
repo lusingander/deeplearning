@@ -116,6 +116,7 @@ print(generate("犬が", 0))
 ```{python}
 #| code-fold: true
 #| code-summary: "温度ごとの確率と生成例を比べる"
+#| output: false
 with torch.no_grad():
     z = mlp(windows(vx[:1, :2]))[0, -1]
 
@@ -130,7 +131,7 @@ sample(1)
 sample(4)
 ```
 
-上から温度0.5、1、4です。各組の先頭は「鳴・眠」の確率、続く3行は乱数の種を12、13、14とした生成例です。タブでは同じ種の最初の1本を抜き出します。
+温度だけを変えます。各タブの先頭は「鳴・眠」の確率、続く3行は乱数の種を12、13、14とした生成例です。
 
 ::: {.panel-tabset}
 
@@ -138,7 +139,7 @@ sample(4)
 
 ```{python}
 #| echo: false
-print(generate("猫が", 0.5))
+sample(0.5)
 ```
 
 「鳴」に約8割が集まります。それでも、毎回「鳴」に決まるわけではありません。
@@ -147,7 +148,7 @@ print(generate("猫が", 0.5))
 
 ```{python}
 #| echo: false
-print(generate("猫が", 1))
+sample(1)
 ```
 
 学習したモデルの確率をそのまま使います。確率が変わっても、同じ文字が当たることがあります。
@@ -156,7 +157,7 @@ print(generate("猫が", 1))
 
 ```{python}
 #| echo: false
-print(generate("猫が", 4))
+sample(4)
 ```
 
 「鳴」「眠」以外も選びやすくなります。訓練用になかった並びが出たら、そこから先は見慣れない窓を使って予測を続けることになります。

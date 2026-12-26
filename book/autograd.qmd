@@ -28,7 +28,7 @@ loss = F.cross_entropy(scores, torch.tensor([1]))
 loss.backward()
 print(round(loss.item(), 4))
 print(W.grad)
-print(v.grad, b.grad)
+print(v.grad, round(b.grad.item(), 4))
 ```
 
 `F.cross_entropy` には **ロジットを直接** 渡します。ここで softmax と正解の負の対数に相当する計算をまとめて行います。`loss.backward()` が帰り道です。損失は約0.387、`W.grad` の左上は約 $-0.321$。ほかの3か所のゼロも前章と一致しました。
@@ -62,6 +62,7 @@ torch.testing.assert_close(b.grad, torch.tensor(p - 1))
 ```{python}
 #| code-fold: true
 #| code-summary: "学習コード（最初のコードに続けて実行）"
+#| output: false
 def grid(axis):
     x = torch.cartesian_prod(axis, axis)
     y = (x[:, 0] * x[:, 1] < 0).long()
@@ -114,7 +115,7 @@ show(wide)
 
 ## どこで止めるか
 
-上の出力は最初の6行が幅4、次の6行が幅64です。左からエポック、訓練損失、検証損失です。二つの時点を抜き出します。
+隠れ層の幅だけを4から64に変えました。左からエポック、訓練損失、検証損失です。まず100周目と500周目を比べてください。
 
 ::: {.panel-tabset}
 
@@ -122,7 +123,7 @@ show(wide)
 
 ```{python}
 #| echo: false
-show([narrow[3], narrow[-1]])
+show(narrow)
 ```
 
 100周から500周まで、どちらも少しずつ下がります。
@@ -131,12 +132,29 @@ show([narrow[3], narrow[-1]])
 
 ```{python}
 #| echo: false
-show([wide[3], wide[-1]])
+show(wide)
 ```
 
 訓練用では0.073から0.008付近まで下がる間に、検証用では0.267から0.367付近まで上がりました。二つの時点から選ぶなら、100周で止めたいところです。
 
 :::
+
+幅64での変化を図にします。横軸はエポック、縦軸は損失です。青の実線が訓練用、赤の破線が検証用です。点は実際に採点した6時点で、その間を線で結んでいます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "幅64の損失を描く（学習コードに続けて実行）"
+#| fig-alt: "幅64では訓練損失は下がり続ける。検証損失は100周目の点から上がり、500周目には二つの差が広がる。"
+import matplotlib.pyplot as plt
+
+epochs, train_loss, valid_loss = zip(*wide)
+fig, ax = plt.subplots(figsize=(3.8, 2.6), layout="constrained")
+ax.plot(epochs, train_loss, "o-", color="#176c82", label="Train")
+ax.plot(epochs, valid_loss, "s--", color="#b5431d", label="Valid")
+ax.set(xlabel="Epoch", ylabel="Loss", ylim=(0, 0.8))
+ax.legend(frameon=False)
+plt.show()
+```
 
 学習を進めて訓練データに合うほど、未知の点での成績が悪くなる **過学習** が見えます。幅64の500周目でも、幅4の500周目より検証損失は小さいことにも注目してください。「幅が広いといつも不利」とは言えません。
 

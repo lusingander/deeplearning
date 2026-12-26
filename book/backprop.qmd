@@ -101,7 +101,7 @@ print(dv.round(4), round(db, 4))
 delta = np.zeros_like(W)
 delta[0, 0] = 0.00001
 slope = (forward(W + delta)[-1] - forward(W - delta)[-1])
-print(slope / 0.00002, dW[0, 0])
+print(round(slope / 0.00002, 9), round(dW[0, 0], 9))
 ```
 
 左の数値微分と右の逆伝播がほぼ一致します。重みごとに前後の損失を測る方法は、重みが100個なら200回の順伝播が必要です。逆伝播なら、一度の順伝播の結果から、両方の層の勾配をまとめて計算できます。
