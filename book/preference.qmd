@@ -74,4 +74,6 @@ plt.show()
 各文字の対数確率を足して回答ごとの対数確率を出し、引き算で比較します。平均にすると長さの扱いが変わるので、ここでは合計です。
 :::
 
+**用語集**　[RLHF](glossary.qmd#term-rlhf) ・ [DPO](glossary.qmd#term-dpo)
+
 **さらに読む**　[人のフィードバックを使った指示学習](https://arxiv.org/abs/2203.02155) ・ [DPO](https://arxiv.org/abs/2305.18290)

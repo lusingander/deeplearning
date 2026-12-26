@@ -85,4 +85,6 @@ $e^{-\log 2}=1/2$。分子と分母の両方を半分にします。
 K・V は4組です。幅と位置数が同じなら8組の半分、5割です。
 :::
 
+**用語集**　[FlashAttention](glossary.qmd#term-flash) ・ [GQA](glossary.qmd#term-gqa) ・ [MQA](glossary.qmd#term-mqa)
+
 **さらに読む**　[FlashAttention](https://arxiv.org/abs/2205.14135) ・ [GQA](https://arxiv.org/abs/2305.13245) ・ [MQA](https://arxiv.org/abs/1911.02150)

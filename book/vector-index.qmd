@@ -69,4 +69,6 @@ plt.show()
 わかるのは全件検索との一致率80％です。全件検索自体が正しい案内を上位にしたかは、資料の正解 ID で別に測ります。
 :::
 
+**用語集**　[チャンク](glossary.qmd#term-chunk) ・ [近似最近傍探索](glossary.qmd#term-ann) ・ [ベクトルデータベース](glossary.qmd#term-vector-db)
+
 **さらに読む**　[Faiss のベクトル検索と索引](https://arxiv.org/abs/2401.08281)

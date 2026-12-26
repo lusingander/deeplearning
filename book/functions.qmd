@@ -99,4 +99,6 @@ plt.show()
 呼び出し案は同じです。台帳の状態を変えてから同じ書名で再照会します。
 :::
 
+**用語集**　[関数呼び出し](glossary.qmd#term-function-calling)
+
 **さらに読む**　[外部の道具を使う言語モデル Toolformer](https://arxiv.org/abs/2302.04761)

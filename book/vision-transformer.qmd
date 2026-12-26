@@ -80,4 +80,6 @@ plt.show()
 位置を足し終えたベクトルの並び替えに戻るため、この実験の CLS は丸めの範囲で一致します。
 :::
 
+**用語集**　[Vision Transformer](glossary.qmd#term-vit) ・ [CLS トークン](glossary.qmd#term-cls)
+
 **さらに読む**　[Vision Transformer の原論文](https://arxiv.org/abs/2010.11929)

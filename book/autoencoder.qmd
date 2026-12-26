@@ -80,4 +80,6 @@ plt.show()
 言えません。今回は平均を引いた画像が2方向の組み合わせで書けました。独立に変化する3方向があれば幅2では情報が落ちます。
 :::
 
+**用語集**　[オートエンコーダー](glossary.qmd#term-ae) ・ [潜在表現](glossary.qmd#term-latent)
+
 **さらに読む**　[Deep Learning 第14章 オートエンコーダー](https://www.deeplearningbook.org/contents/autoencoders.html) ・ [変分オートエンコーダー](https://arxiv.org/abs/1312.6114)

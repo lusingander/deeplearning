@@ -73,4 +73,6 @@ plt.show()
 延べ正解数はどちらも300です。「猫が鳴く朝。」を読む回数は前者が10回、後者が5本を6周して30回です。
 :::
 
+**用語集**　[事前学習](glossary.qmd#term-pretraining) ・ [大規模言語モデル](glossary.qmd#term-llm)
+
 **さらに読む**　[訓練文の重複と評価への影響](https://arxiv.org/abs/2107.06499)

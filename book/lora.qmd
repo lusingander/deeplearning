@@ -79,4 +79,6 @@ $8r+8r=64$ より4です。幅を増やすと更新対象の節約は小さく�
 実数の計算では分配法則から同じです。コードの最後で同じ入力に対して照合しています。実際の丸めや再量子化で小さな差が出る場合があります。
 :::
 
+**用語集**　[LoRA](glossary.qmd#term-lora) ・ [QLoRA](glossary.qmd#term-qlora)
+
 **さらに読む**　[LoRA](https://arxiv.org/abs/2106.09685) ・ [QLoRA](https://arxiv.org/abs/2305.14314)

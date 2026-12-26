@@ -74,4 +74,6 @@ plt.show()
 異なる文同士は独立なので6文の軸でまとめられます。1文の未来の6文字を一度に確定することとは別です。
 :::
 
+**用語集**　[GPU](glossary.qmd#term-gpu)
+
 **さらに読む**　[NVIDIA の並列処理とデータ転送の指針](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html)

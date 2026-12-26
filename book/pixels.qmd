@@ -75,4 +75,6 @@ plt.show()
 全ての列と行に白が1個ずつなので (1, 1) です。先頭を選ぶ実装で縦と出ても、二つのスコアは同点です。
 :::
 
+**用語集**　[画素](glossary.qmd#term-pixel)
+
 **さらに読む**　[画素の値と軸を変換する ToTensor](https://docs.pytorch.org/vision/stable/generated/torchvision.transforms.ToTensor.html)

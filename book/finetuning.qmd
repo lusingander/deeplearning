@@ -66,4 +66,6 @@ plt.show()
 更新項がゼロになり、元の損失は変わりません。日誌にも合わせられません。固定する重みの範囲を決める理由の一つです。
 :::
 
+**用語集**　[ファインチューニング](glossary.qmd#term-fine-tuning) ・ [転移学習](glossary.qmd#term-transfer)
+
 **さらに読む**　[言語モデルを分類へ転用する ULMFiT](https://arxiv.org/abs/1801.06146)

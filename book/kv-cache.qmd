@@ -192,4 +192,6 @@ print(sum(t.numel() * t.element_size() for t in cache), "bytes")
 先頭からです。共通しているのは末尾の「が」だけです。複数層では前の文字が変わると後続の層の「が」の特徴も変わります。
 :::
 
+**用語集**　[KV キャッシュ](glossary.qmd#term-kv-cache)
+
 **さらに読む**　[逐次生成における K・V の保存と共有](https://arxiv.org/abs/1911.02150)

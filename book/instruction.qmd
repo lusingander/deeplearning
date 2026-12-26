@@ -81,4 +81,6 @@ plt.show()
 分母がゼロです。対象数を先に調べてその例を外すか、終了記号を学ぶ設計なら終了記号を正解に含めます。
 :::
 
+**用語集**　[指示チューニング](glossary.qmd#term-instruction) ・ [損失マスク](glossary.qmd#term-loss-mask)
+
 **さらに読む**　[指示形式で課題を学習する FLAN](https://arxiv.org/abs/2109.01652)

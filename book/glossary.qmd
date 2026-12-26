@@ -497,3 +497,119 @@ document.addEventListener("DOMContentLoaded", () => {
 
 [スケーリング]{#term-scaling}（scaling）
 :   パラメータ数やデータ量、計算量などの規模を変え、損失や性能の変化を調べること。[第16章](comparison.qmd#比較実験-何文字見えたら猫と犬を区別できるか)
+
+## LLM の学習
+
+[事前学習]{#term-pretraining}（じぜんがくしゅう / pretraining）
+:   さまざまな課題の土台となる重みを先に学ぶこと。次のトークンを当てる場合は文章そのものから正解を作れる。[A-1](pretraining.qmd)
+
+[大規模言語モデル]{#term-llm}（LLM / large language model）
+:   多くのパラメータを持ち、大量の文章などで学習する言語モデル。本書では小さな計算を使って処理の一部を調べる。[A-1](pretraining.qmd)
+
+[ファインチューニング]{#term-fine-tuning}（fine-tuning / 微調整）
+:   学習済みの重みを出発点に、追加のデータでモデルの一部または全体を調整すること。[A-2](finetuning.qmd)
+
+[転移学習]{#term-transfer}（てんいがくしゅう / transfer learning）
+:   あるデータや課題で学んだ特徴などを別のデータや課題に生かすこと。[A-2](finetuning.qmd)
+
+[指示チューニング]{#term-instruction}（しじチューニング / instruction tuning）
+:   指示と望ましい回答を組み合わせた例を使い、依頼に沿う応答を学ばせること。[A-3](instruction.qmd)
+
+[損失マスク]{#term-loss-mask}（そんしつマスク / loss mask）
+:   損失に含める位置を選ぶ仕組み。例えば質問は参照できるまま、回答だけを採点する。[A-3](instruction.qmd)
+
+[LoRA]{#term-lora}（ローラ / low-rank adaptation）
+:   元の重みを固定し、二つの小さい行列の積などで表した差分を学習する方法。[A-4](lora.qmd)
+
+[QLoRA]{#term-qlora}（quantized LoRA）
+:   量子化して保存した元の重みを固定し、LoRA の差分を学習する方法。[A-4](lora.qmd)
+
+[RLHF]{#term-rlhf}（reinforcement learning from human feedback）
+:   人の評価を強化学習に利用する方法。回答の比較から報酬を予測するモデルを作る手順がある。[A-5](preference.qmd)
+
+[DPO]{#term-dpo}（direct preference optimization）
+:   同じ質問への回答の組を使い、選んだ回答の相対的な出やすさが参照モデルに比べて上がるように学習する方法。[A-5](preference.qmd)
+
+## 計算とメモリ
+
+[GPU]{#term-gpu}（graphics processing unit）
+:   同じ種類の計算を多くのデータに並行して行えるプロセッサ。計算を依頼する際のデータ転送にも時間がかかる。[B-1](parallel.qmd)
+
+[混合精度]{#term-mixed}（こんごうせいど / mixed precision）
+:   行列積や重みの更新など、計算の役割に応じて float16、bfloat16、float32 などを使い分ける方法。[B-2](precision.qmd)
+
+[量子化]{#term-quantization}（りょうしか / quantization）
+:   取り得る値を限られた段階に写す処理。縮尺と少ないビットの整数で重みを表すといった使い方がある。[B-3](quantization.qmd)
+
+[KV キャッシュ]{#term-kv-cache}（key-value cache）
+:   生成時に各層で計算した過去の K と V を残し、新しい位置から参照する仕組み。[B-4](kv-cache.qmd)
+
+[FlashAttention]{#term-flash}（フラッシュアテンション）
+:   データを区画ごとに処理し、Attention の配分の大きな表を丸ごと書き出さずに結果を求める手法。[B-5](fast-attention.qmd)
+
+[GQA]{#term-gqa}（grouped-query attention）
+:   複数の問い合わせヘッドを組に分け、各組で K・V を共有する方式。[B-5](fast-attention.qmd)
+
+[MQA]{#term-mqa}（multi-query attention）
+:   全ての問い合わせヘッドで K と V を1組だけ共有する方式。[B-5](fast-attention.qmd)
+
+[MoE]{#term-moe}（mixture of experts / 混合専門家モデル）
+:   複数の変換を用意して、入力ごとに使う変換や配分をルーターで決める仕組み。[B-6](experts.qmd)
+
+## 検索と外部の道具
+
+[意味検索]{#term-semantic}（いみけんさく / semantic search）
+:   表記が異なる場合にも意味の近さで資料を探す方法。質問と文書のベクトルを比べる方法がある。[C-1](retrieval.qmd)
+
+[チャンク]{#term-chunk}（chunk）
+:   検索などの単位にする文書の断片。見出しや段落の境界を意識すると、文脈を一緒に取り出しやすい。[C-2](vector-index.qmd)
+
+[近似最近傍探索]{#term-ann}（きんじさいきんぼうたんさく / ANN）
+:   近い点を効率よく探すため、厳密に最も近い点を取りこぼす可能性を許す探索方法。[C-2](vector-index.qmd)
+
+[ベクトルデータベース]{#term-vector-db}（vector database）
+:   ベクトルと資料番号などの属性を対応付けて保存し、類似検索などを行える仕組み。[C-2](vector-index.qmd)
+
+[検索拡張生成]{#term-rag}（けんさくかくちょうせいせい / RAG / retrieval-augmented generation）
+:   外部の資料を検索し、取り出した情報を条件にして回答を生成する方法。[C-3](rag.qmd)
+
+[関数呼び出し]{#term-function-calling}（かんすうよびだし / function calling）
+:   ここではモデルが関数名と引数を提案し、アプリが検査して実行結果を返す仕組み。[C-4](functions.qmd)
+
+[エージェント]{#term-agent}（agent）
+:   目標に向け、途中の観測を使いながら次の行動を決める仕組み。どの状態で止まるかも設計する。[C-5](agent.qmd)
+
+[ハルシネーション]{#term-hallucination}（hallucination）
+:   事実や根拠と合わない内容をもっともらしく生成する現象。本書の資料を使う課題では、各主張が資料に基づくかを調べる。[C-6](grounding.qmd)
+
+## 画像と文章
+
+[画素]{#term-pixel}（がそ / pixel）
+:   画像を縦横に区切った一つの要素。白黒なら1個の明るさ、RGB なら3成分などで表す。[D-1](pixels.qmd)
+
+[畳み込み]{#term-conv}（たたみこみ / convolution）
+:   同じフィルタを位置をずらしながら適用し、近くの画素の並びを調べる操作。畳み込みを使うニューラルネットワークを CNN と呼ぶ。[D-2](convolution.qmd)
+
+[最大プーリング]{#term-pool}（max pooling）
+:   範囲内で最大の反応を取り出す操作。どの場所で反応したかの情報は減る。[D-2](convolution.qmd)
+
+[Vision Transformer]{#term-vit}（ViT）
+:   画像の小領域をトークンに変換し、Transformer で領域間の関係を扱うモデル。[D-3](vision-transformer.qmd)
+
+[CLS トークン]{#term-cls}（classification token）
+:   列全体の特徴を集めて分類に使うために加える特別なトークン。[D-3](vision-transformer.qmd)
+
+[オートエンコーダー]{#term-ae}（autoencoder / 自己符号化器）
+:   入力をいったん別の表現に変換し、そこから元の入力を復元するモデル。[D-4](autoencoder.qmd)
+
+[潜在表現]{#term-latent}（せんざいひょうげん / latent representation）
+:   入力から取り出した特徴を表す中間の値。圧縮した画像を描き直す手がかりなどになる。[D-4](autoencoder.qmd)
+
+[拡散モデル]{#term-diffusion}（かくさんモデル / diffusion model）
+:   データに段階的に雑音を混ぜる過程を使い、逆向きに雑音からデータを作る方法を学ぶ生成モデル。[D-5](diffusion.qmd)
+
+[マルチモーダルモデル]{#term-multimodal}（multimodal model）
+:   画像や文章など異なる種類の情報を組み合わせて扱うモデル。[D-6](multimodal.qmd)
+
+[対照学習]{#term-contrastive}（たいしょうがくしゅう / contrastive learning）
+:   対応する組が他の候補から区別できるように表現を学習する方法。画像と説明文の対応を学ぶ例がある。[D-6](multimodal.qmd)

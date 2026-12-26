@@ -74,4 +74,6 @@ plt.show()
 落ちた重みは0.06です。影響は $0.06\times8=0.48$ に倍増します。
 :::
 
+**用語集**　[量子化](glossary.qmd#term-quantization)
+
 **さらに読む**　[整数での推論に向けた量子化](https://arxiv.org/abs/1712.05877)
