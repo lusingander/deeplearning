@@ -29,6 +29,14 @@ book:
         - causal-mask.qmd
         - transformer.qmd
         - comparison.qmd
+  appendices:
+    - symbols.qmd
+    - linear-algebra.qmd
+    - calculus.qmd
+    - probability.qmd
+    - exponents.qmd
+    - information.qmd
+    - array-guide.qmd
 
 lang: ja
 format:

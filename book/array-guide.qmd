@@ -1,0 +1,158 @@
+# NumPy と PyTorch の操作早見表
+
+コードを移し替えるときに、**形、数の型、どの軸をまとめるか** を順に確認しましょう。表の左と右で同じ文字を使ったときは、それぞれ NumPy の配列と PyTorch のテンソルを指します。実行例は上から順に試せます。
+
+## 作る、取り出す、並べ替える {#shape}
+
+| 操作 | NumPy | PyTorch |
+|:---|:---|:---|
+| リストから作る | `np.array(a)` | `torch.tensor(a)` |
+| 0から4まで | `np.arange(5)` | `torch.arange(5)` |
+| 型を調べる | `x.dtype` | `x.dtype` |
+| 形を調べる | `x.shape` | `x.shape` |
+| 行列の先頭列 | `x[:, 0]` | `x[:, 0]` |
+| 列を1本残す | `x[:, :1]` | `x[:, :1]` |
+| 2次元の転置 | `x.T` | `x.T` |
+| 成分ごとの積 | `x * w` | `x * w` |
+| 行列の積 | `x @ w` | `x @ w` |
+| 2列に並べる | `x.reshape(-1, 2)` | `x.reshape(-1, 2)` |
+
+`:` はその軸を全部、`:1` は先頭から1番の直前まで、`-1` は添字なら末尾、`reshape` の中なら要素の総数から長さを推定する印です。例えば数が8個なら2列に並べると4行です。
+
+[第2章の4冊](inputs.qmd#配列の形から計算を読む)について、予測時間を求めます。小数の精度をそろえるため、ここではどちらも `float32` を選びます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+books = [[2, 0], [2, 1], [4, 1], [3, 2]]
+X = np.array(books, dtype=np.float32)
+W = np.array([[2], [4]], dtype=np.float32)
+xt = torch.tensor(books, dtype=torch.float32)
+wt = torch.tensor([[2], [4]], dtype=torch.float32)
+
+pred = X @ W + 2
+pt = xt @ wt + 2
+print(pred[:, 0])
+print(pt[:, 0].tolist())
+print(pred.shape, tuple(pt.shape))
+np.testing.assert_allclose(pred, pt.numpy())
+```
+
+## 引いたら差が16個になる {#broadcast}
+
+予測は1冊1行の `(4, 1)`、正解をリストから作ると `(4,)` です。小さな軸を相手に合わせて広げる **ブロードキャスト** では、形を右端から比べます。足りない軸は左に1を補い、長さが同じか、片方が1なら計算できます。
+
+| 配列 | 縦 | 横 |
+|:---|---:|---:|
+| 予測 | 4 | 1 |
+| 正解 | 1 | 4 |
+| 差 | 4 | 4 |
+
+仕組みがわかるように、正解も仮に予測と同じ4個の値にします。先頭の行は A の予測6分から4冊分を順に引いた `[0, -4, -8, -10]`。同じ本同士を比べているのは対角線だけです。
+
+```{python}
+#| code-fold: true
+#| code-summary: "差の個数と二乗の平均を比べる"
+y = np.array([6, 10, 14, 16], dtype=np.float32)
+yt = torch.tensor(y)
+wrong = pred - y
+right = pred - y[:, None]
+print(wrong)
+print((wrong**2).mean(), (right**2).mean())
+assert wrong.shape == (4, 4) and right.shape == (4, 1)
+np.testing.assert_allclose(wrong, (pt - yt).numpy())
+np.testing.assert_allclose(right, (pt - yt[:, None]).numpy())
+assert np.all(right == 0)
+```
+
+`y[:, None]` で正解を縦1列にすれば、差は4個とも0です。逆に `pred[:, 0] - y` として両方を1次元にしても構いません。1冊だけだと誤りが見えにくいので、形を確かめるときには複数冊を使いましょう。
+
+## 合計、平均、分散を取る {#reduce}
+
+| 操作 | NumPy | PyTorch |
+|:---|:---|:---|
+| 各列の平均 | `x.mean(axis=0)` | `x.mean(dim=0)` |
+| 各行の合計 | `x.sum(axis=1)` | `x.sum(dim=1)` |
+| 全体の平均 | `x.mean()` | `x.mean()` |
+| 全体の分散 | `x.var()` | `x.var()` |
+
+軸番号は **まとめて消す軸** を表します。`(4, 2)` の0番の軸は本。ここを平均すればページ数の平均と図の枚数の平均が残ります。軸の長さを1にして残す指定は NumPy が `keepdims=True`、PyTorch が `keepdim=True` です。
+
+最後の軸で最大値の位置を探すときは、NumPy で `x.argmax(axis=-1)`、PyTorch で `x.argmax(dim=-1)` と書きます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "列の平均と、4冊の読書時間の分散"
+mean = X.mean(axis=0, keepdims=True)
+mt = xt.mean(dim=0, keepdim=True)
+print(mean, mean.shape)
+np.testing.assert_allclose(X - mean, (xt - mt).numpy())
+
+times = np.array([6., 10., 12., 14.])
+tt = torch.tensor(times)
+print(times.var(), tt.var().item())
+print(times.var(ddof=0), tt.var(correction=0).item())
+assert times.var() == tt.var(correction=0).item() == 8.75
+np.testing.assert_allclose(times.var(ddof=1), tt.var().item())
+```
+
+[第4章の訓練用の4冊](probability.qmd#summary)では、平均からの差の二乗和が35です。既定では NumPy が4で、PyTorch が3で割るので値が違います。`.item()` は要素が一つのテンソルから Python の数を取り出します。
+
+## 分類と次の文字の予測 {#classification}
+
+[第16章](comparison.qmd#位置をまとめて学習する)で、文が $B$ 本、位置が $T$ 個、語彙が $V$ 個なら、ロジットの形は `(B, T, V)` です。確率を見たいときは `torch.softmax(z, dim=-1)`。損失を計算するときは **ロジットをそのまま** `F.cross_entropy` に渡します。関数の中で[対数を使った計算](exponents.qmd#logsumexp)をしてくれます。
+
+ここでは1文の2か所に対し、それぞれ3候補あります。文と位置の軸を束ねて1行1問にし、正解も同じ順序で並べます。正解の列番号は0始まりの整数 `torch.long`（`int64`）です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "NumPy の手順と PyTorch の損失を照合する"
+z = torch.tensor([[[2., 1., 0.], [0., 0., 0.]]])
+target = torch.tensor([[0, 2]], dtype=torch.long)
+V = z.shape[-1]
+rows = z.reshape(-1, V)
+labels = target.reshape(-1)
+loss = F.cross_entropy(rows, labels)
+
+a = rows.numpy()
+a = a - a.max(axis=1, keepdims=True)
+log_p = a - np.log(np.exp(a).sum(axis=1, keepdims=True))
+each = -log_p[np.arange(len(a)), labels.numpy()]
+print(each.round(4), round(loss.item(), 4))
+np.testing.assert_allclose(each.mean(), loss.item(), atol=1e-6)
+torch.testing.assert_close(loss, F.cross_entropy(z.transpose(1, 2), target))
+```
+
+1問目は先頭列、2問目は末尾列を読み、損失は約0.4076と1.0986。既定ではその平均、約0.7531が返ります。1問ずつ残すには `reduction="none"` を指定します。
+
+::: {.callout-tip collapse="true" title="確認問題　3次元のまま渡すには？"}
+この関数はバッチの次の軸をクラスとして読みます。`z.transpose(1, 2)` で `(B, V, T)` に入れ替えると、正解は `(B, T)` のままで計算できます。`reshape` で軸の長さだけを変えると、どの値がどの文字のスコアかが変わってしまいます。
+:::
+
+## 学習と評価を切り替える {#training}
+
+[第8章](autograd.qmd#順伝播を記録してもらう)の更新を重み一つで試します。PyTorch では `backward()` を呼ぶたびに勾配が足し込まれます。毎回1件だけで更新するなら、直前の勾配を消してから計算します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "勾配を読み、1回更新してから予測する"
+w = torch.tensor(1., requires_grad=True)
+optimizer = torch.optim.SGD([w], lr=0.125)
+before = w.detach().clone()
+optimizer.zero_grad()
+loss = (2 * w - 6)**2 / 2
+loss.backward()
+print(w.grad.item())
+optimizer.step()
+with torch.no_grad():
+    print(before.item(), w.item(), (2 * w).item())
+assert (before.item(), w.item(), w.grad.item()) == (1, 2, -8)
+```
+
+- `detach()` は勾配をたどる経路を切ります。値の保存場所は共有するので、更新前の値を取っておくなら `clone()` でコピーします。
+- `model.train()` と `model.eval()` は Dropout などの層の振る舞いを切り替えます。
+- `with torch.no_grad():` はその範囲の勾配計算用の記録を止めます。評価時には通常 `model.eval()` と組み合わせ、学習に戻ったら `model.train()` に戻します。
