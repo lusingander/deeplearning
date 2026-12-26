@@ -1,0 +1,82 @@
+# A-4　重みの差分を二つの行列で作る {.unnumbered}
+
+8個の特徴を受けて8個返す層を、別の日誌向けに調整します。元の重み64個を保ったまま、**16個の数で64か所を変えられるでしょうか。**
+
+## 変化の通り道を細くする
+
+**LoRA** では重み $W$ を固定し、差分を二つの小さい行列の積で表します。ここでは列ベクトルを入力にし、通常の倍率を1とします。
+
+$$
+y=Wx+B(Ax)
+$$
+
+入力が8、途中の幅が1、出力が8なら、$A$ は1行8列、$B$ は8行1列。追加する数は $8+8=16$ 個です。途中の幅 $r$ が差分のランクの上限です。ランクは、独立な方向をいくつ作れるかの目安です。
+
+| 経路 | 入力 | 途中 | 出力 |
+|:---|---:|:---:|---:|
+| 固定した層 | 8 | — | 8 |
+| 差分の枝 | 8 | 1 | 8 |
+| 足した結果 | | | 8 |
+
+幅1なら、入力が変わっても差分は $B$ の1本の矢印の倍数です。全部の欄を動かせても各欄を自由には選べません。
+
+## 比較実験　独立な二つの修正に挑む
+
+元の重みを単位行列とし、1番目の成分をさらに2倍分、2番目を1倍分だけ足します。全8方向の単位ベクトルを入力にすれば、出力の差は重みの差そのものです。幅1では最初の修正だけ、幅2では両方を作ります。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+W = np.eye(8)
+delta = np.diag([2., 1.] + [0.] * 6)
+target = W + delta
+errors = []
+for r in (1, 2):
+    A = W[:r]
+    B = delta[:, :r]
+    merged = W + B @ A
+    errors.append(np.sum((target - merged)**2))
+    print(r, A.size + B.size, errors[-1])
+    x = np.arange(8.)
+    np.testing.assert_allclose(merged @ x, W @ x + B @ (A @ x))
+print("full", W.size)
+assert errors == [1, 0] and np.linalg.matrix_rank(delta) == 2
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "ランク1では2番目の修正が残り二乗和1、ランク2では両方を表せる。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["Rank 1", "Rank 2"], errors,
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Squared error")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+ここでは答えを知った上で差分を組み立てました。学習するときは一方を乱数、他方をゼロにすれば、開始時の出力を保ちながら片方に勾配を流せます。両方ゼロだと、積を微分したとき相手側がゼロなので動き出せません。
+
+## QLoRA で小さくするもの
+
+この例でも元の64個は必要です。LoRA は主に更新対象とその勾配・最適化用の記録を減らします。**QLoRA** ではさらに固定した重みを低ビットで保存し、計算時に必要な精度に戻しながら差分を学習します。発展編B-3では量子化で残る誤差を測ります。実際の QLoRA が使う NF4 と、そこで試す等間隔の丸めは方式が異なります。
+
+## 演習
+
+1. この層で追加する数が64個と同じになる幅はいくつですか。
+2. 差分を足し込んでから使っても予測は同じですか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+$8r+8r=64$ より4です。幅を増やすと更新対象の節約は小さくなります。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+実数の計算では分配法則から同じです。コードの最後で同じ入力に対して照合しています。実際の丸めや再量子化で小さな差が出る場合があります。
+:::
+
+**さらに読む**　[LoRA](https://arxiv.org/abs/2106.09685) ・ [QLoRA](https://arxiv.org/abs/2305.14314)

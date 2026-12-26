@@ -29,6 +29,13 @@ book:
         - causal-mask.qmd
         - transformer.qmd
         - comparison.qmd
+    - part: "発展編A　現代の LLM はどう作られるか"
+      chapters:
+        - pretraining.qmd
+        - finetuning.qmd
+        - instruction.qmd
+        - lora.qmd
+        - preference.qmd
   appendices:
     - symbols.qmd
     - linear-algebra.qmd

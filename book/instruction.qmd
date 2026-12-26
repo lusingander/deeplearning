@@ -1,0 +1,84 @@
+# A-3　答えの部分だけを採点する {.unnumbered}
+
+「猫が鳴くのはいつ？」と聞かれても、[第16章](comparison.qmd)の記録には朝も夜もあります。そこで質問と一緒に根拠を渡します。
+
+> 文　猫が鳴く朝。　問　鳴くのはいつ？　答　朝。
+
+**指示チューニング** では、指示と望ましい応答の例を使い、指示に沿った出力を学ばせます。質問の文字を読みながら、回答の文字だけを採点するには、何を隠せばよいでしょう。
+
+## 見える位置と採点する位置を分ける
+
+記号を省いて末尾だけ抜き出します。「答」を入力した位置から「朝」を予測します。「朝」を入力した位置から始めると1文字遅れます。
+
+| 入力 | つ | ？ | 答 | 朝 |
+|:---|:---:|:---:|:---:|:---:|
+| 次の正解 | ？ | 答 | 朝 | 。 |
+| 全文の採点 | ○ | ○ | ○ | ○ |
+| 回答の採点 | × | × | ○ | ○ |
+
+[因果マスク](causal-mask.qmd)は将来の文字を見せないために使います。ここでの **損失マスク** は、どの位置の間違いを平均に含めるかを決めます。質問は回答を作るために参照できます。
+
+## 比較実験　同じ予測から二つの勾配を作る
+
+各位置で「朝」だけに共通のバイアスを足す簡単なモデルを使います。バイアスは最初0、全候補は等確率です。語彙が $V$ 個ならどの位置も損失は $\log V$。では勾配も同じでしょうか。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+import torch.nn.functional as F
+
+torch.set_num_threads(1)
+prompt = "文 猫が鳴く朝。 問 鳴くのはいつ？ 答 "
+text = prompt + "朝。"
+vocab = sorted(set(text))
+ids = torch.tensor([vocab.index(c) for c in text])
+x, y = ids[:-1], ids[1:]
+start = len(prompt) - 1
+assert text[start+1:] == "朝。"
+b = torch.zeros(len(vocab), requires_grad=True)
+scores = b.expand(len(x), -1)
+each = F.cross_entropy(scores, y, reduction="none")
+grads = []
+for first in [0, start]:
+    loss = each[first:].mean()
+    g, = torch.autograd.grad(loss, b, retain_graph=True)
+    grads.append(g[vocab.index("朝")].item())
+    print(len(each[first:]), round(loss.item(), 4), round(grads[-1], 4))
+torch.testing.assert_close(each.mean(), each[start:].mean())
+assert abs(grads[1] - (1/len(vocab) - .5)) < 1e-6
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "全文より回答だけを採点した方が朝のバイアスに対する勾配の絶対値が大きい。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["All", "Answer"], [abs(g) for g in grads],
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Absolute gradient")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+「朝」は全文の正解に2回、回答の正解には2文字中1回あります。勾配は「朝」の予測確率から、この割合を引いた数です。損失の表示が同じでも、どの重みをいくら直すかは変わります。
+
+実際の Transformer では、回答の損失から Attention を通って質問の埋め込みにも勾配が流れます。ここで使ったバイアスだけのモデルには質問を読む力がありません。指示に従えたかを試すには、根拠の「朝」を「夜」に置き換えた例や、質問の言い換えも別に用意します。
+
+## 演習
+
+1. 開始位置を1増やすと何を学習しますか。
+2. 回答が空で採点対象が0件なら、平均をどう扱いますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+正解は句点だけです。「朝」の割合は0になり、朝のバイアスの勾配は正に変わります。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+分母がゼロです。対象数を先に調べてその例を外すか、終了記号を学ぶ設計なら終了記号を正解に含めます。
+:::
+
+**さらに読む**　[指示形式で課題を学習する FLAN](https://arxiv.org/abs/2109.01652)
