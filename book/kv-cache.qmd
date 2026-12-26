@@ -150,6 +150,35 @@ plt.show()
 
 実装を追いやすくするため、毎回 `torch.cat` で表をつなぎました。このコピーにも費用がかかります。高速化を測るなら、先に保存場所を用意した版も比較対象になります。
 
+### 手元の CPU では何秒かかるか
+
+生成した文字列を固定し、先頭から5位置を読み直します。どちらも予測文字の選択と学習は計測から外し、毎回空の状態から始めます。最初の1周を除き、20周ずつ5回測った中央値を1周あたりのミリ秒で表示します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ文字列で計測する"
+from statistics import median
+from timeit import repeat
+
+@torch.no_grad()
+def replay(use_cache):
+    memo = None
+    for i in range(5):
+        if use_cache:
+            logits, memo = step(net, ids[i], memo)
+        else:
+            logits = net(torch.tensor([ids[:i+1]]))[0, -1]
+    return logits
+
+torch.testing.assert_close(replay(False), replay(True), atol=2e-5, rtol=2e-5)
+for name, flag in [("Full", False), ("Cached", True)]:
+    times = repeat(lambda: replay(flag), number=20, repeat=5)
+    print(name, round(1000 * median(times) / 20, 3), "ms")
+print(sum(t.numel() * t.element_size() for t in cache), "bytes")
+```
+
+この2行の時間には Python の呼び出しや入力の作成も含まれ、通常版と手書き版で使う演算の実装も違います。短い入力では行数の節約より準備の差が目立つことがあります。最後のバイト数は持ち越した K・V の中身だけで、実行中に使ったメモリの最大値とは異なります。
+
 ## 演習
 
 1. 同じ形のブロックが4層、入力が5文字なら、1文分の保存量は何バイトですか。
