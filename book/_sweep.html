@@ -1,0 +1,64 @@
+<script>
+// Python が出力した表の1列目を操作軸にし、残りの列を同じ目盛りで描く。
+document.querySelectorAll(".sweep").forEach(section => {
+  const table = section.querySelector("table");
+  if (!table) return;
+  const [header, ...rows] = Array.from(table.rows, row =>
+    Array.from(row.cells, cell => cell.textContent.trim()));
+  const max = Number(section.dataset.max);
+  const target = Number(section.dataset.target);
+  if (!rows.length || !(max > 0)) return;
+
+  const panel = document.createElement("div");
+  panel.className = "sweep-panel";
+  const label = document.createElement("label");
+  const value = document.createElement("strong");
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = 0;
+  slider.max = rows.length - 1;
+  slider.value = Math.max(0, rows.findIndex(row =>
+    Number(row[0]) === Number(section.dataset.initial)));
+  slider.setAttribute("aria-label", header[0]);
+  label.append(header[0] + "　", value, slider);
+  panel.append(label);
+  const result = document.createElement("div");
+  result.setAttribute("aria-live", "polite");
+  result.setAttribute("aria-atomic", "true");
+  panel.append(result);
+
+  const meters = header.slice(1).map(name => {
+    const row = document.createElement("div");
+    row.className = "sweep-row";
+    const track = document.createElement("div");
+    track.className = "sweep-track";
+    const bar = document.createElement("div");
+    track.append(bar);
+    if (Number.isFinite(target)) {
+      track.style.setProperty("--target", (100 * target / max) + "%");
+      track.classList.add("with-target");
+    }
+    const number = document.createElement("span");
+    row.append(name, track, number);
+    result.append(row);
+    return {bar, number};
+  });
+  function draw() {
+    const [setting, ...values] = rows[slider.value];
+    slider.setAttribute("aria-valuetext", setting);
+    value.textContent = setting;
+    meters.forEach(({bar, number}, i) => {
+      bar.style.width = (100 * Number(values[i]) / max) + "%";
+      number.textContent = values[i] + (section.dataset.unit || "");
+    });
+  }
+  slider.addEventListener("input", draw);
+  draw();
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "全条件を表で見る";
+  details.append(summary);
+  section.prepend(panel, details);
+  details.append(table);
+});
+</script>

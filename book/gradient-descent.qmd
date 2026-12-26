@@ -316,6 +316,79 @@ $u$ と $v$ を同時にゼロにすれば、二つの二乗がどちらも消�
 複雑な面では、近くのどの点よりも低いのに、遠くにもっと低い場所があることもあります。近くで最小になる点を局所最小点と呼びます。また、一方向には上りで、別の方向には下りになる峠のような地点でも勾配がゼロになる場合があります。傾きがゼロという情報だけで、全体で一番低いと結論づけることはできません。
 :::
 
+## 比較実験　等高線の上で8歩進む
+
+図の重みとバイアスを一緒に更新します。最初の1歩で損失を大きく減らした方法は、8歩目でも有利でしょうか。両方とも同じ $(1,2)$ から出発し、学習率だけを変えます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "2方向の勾配から経路を作る（最初のコードに続けて実行）"
+def walk(eta, steps=8):
+    w, b = 1., 2.
+    path = []
+    for step in range(steps + 1):
+        e = 2 * p + w * f + b - y
+        path.append([w, b, np.mean(e ** 2)])
+        if step < steps:
+            dw = 2 * np.mean(e * f)
+            db = 2 * np.mean(e)
+            w, b = w - eta * dw, b - eta * db
+    return np.array(path)
+
+for eta in [0.10, 0.35]:
+    print(eta, walk(eta)[[0, 1, 8], 2].round(3))
+```
+
+各行の先頭が学習率、続く三つが出発時、1歩後、8歩後の MSE です。図では横が図の重み、縦がバイアス。灰色の線は同じ損失の場所を結び、内側ほど損失が小さくなります。星は最小点 $(3,2)$ です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ等高線に二つの経路を重ねる"
+#| fig-alt: "学習率0.10は緩やかに曲がり、0.35は谷を横切りながら最小点へ近づく。8歩後は0.35のほうが内側にいる。"
+import matplotlib.pyplot as plt
+
+ww, bb = np.meshgrid(np.linspace(.6, 3.6, 151),
+                     np.linspace(1.3, 3.7, 121))
+surface = .5 + (ww + bb - 5)**2 + .5 * (ww - 3)**2
+fig, ax = plt.subplots(figsize=(4, 3.35), layout="constrained")
+ax.contour(ww, bb, surface, levels=[.55, .7, 1, 2, 4, 6.5],
+           colors="#a5b6c0", linewidths=.85)
+for eta, style, color in [(.10, "o-", "#176c82"), (.35, "s--", "#b5431d")]:
+    path = walk(eta)
+    ax.plot(*path[:, :2].T, style, ms=4, color=color, label=f"{eta:.2f}")
+    ax.scatter(*path[-1, :2], s=90, facecolors="none", edgecolors=color)
+ax.scatter(3, 2, marker="*", s=140, color="#19334d")
+ax.annotate("0", (1, 2), xytext=(-12, 3), textcoords="offset points")
+ax.set(xlabel="w", ylabel="b")
+ax.legend(loc="upper left", frameon=False)
+plt.show()
+```
+
+「0」から大きな丸で囲んだ終点までたどります。1歩後は青の0.10が2.480で、赤の0.35の2.755より小さくなります。8歩後は順に約0.662と0.525で逆転します。赤は谷を何度も横切りますが、一歩ごとに低い等高線の側へ移っています。
+
+### 演習　動かす重みを一つ減らす
+
+1. 学習率0.35の最初の更新先を、勾配 $(-6,-4)$ から求めてください。
+2. 学習率0.10で、バイアスを2に固定した場合の1歩目の MSE を求めてください。両方動かしたときより小さくなりますか。
+
+::: {.callout-tip collapse="true" title="解答1　横と縦を別々に計算する"}
+$w=1+0.35\times6=3.1$、$b=2+0.35\times4=3.4$ です。図の右上の四角に当たります。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　縦方向に進まない場合"}
+`walk` の更新を `w = w - eta * dw` だけにすると、$(1.6,2)$ に移ります。先ほどの1変数の式で $0.5+1.5(1.6-3)^2=3.44$。両方を動かした2.48のほうが小さいです。これは最初の1歩の比較です。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose(walk(.35)[1], [3.1, 3.4, 2.755])
+np.testing.assert_allclose(walk(.1)[1], [1.6, 2.4, 2.48])
+np.testing.assert_allclose([walk(.1)[-1, 2], walk(.35)[-1, 2]],
+                           [.662, .525], atol=.0005)
+assert np.all(np.diff(walk(.35)[:, 2]) < 0)
+np.testing.assert_allclose(loss(1.6), 3.44)
+```
+
 ## ニューラルネットワークとのつながり
 
 今回は図の重み一つに絞ったので、損失を曲線に描けました。重みがたくさんあるネットワークでも、各重みを少し変えたときに損失がどれだけ変わるかを求め、まとめて更新できます。ただし、今回のように谷底が一つとは限りません。

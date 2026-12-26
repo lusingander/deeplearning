@@ -231,6 +231,78 @@ E と F の役割を G と H と入れ替えていたら、検証での順位も
 
 この平均的な偏りを **バイアス**、予測がその平均の周りでどれだけ散らばるかを **分散** と呼びます。ここでのバイアスは、第2章で式に足した固定の項とは意味が違います。さらに、同じ条件でも疲れ具合などで実測自体が揺れます。B と G の2冊だけを見て、どの要因が何分ずつだったかまで切り分けることはできません。
 
+## 比較実験　検証する2冊を交代する
+
+先ほどの交差検証を実行します。どの回で線形モデルの図の重みが変わるでしょうか。G・H を使わず、A〜F のうち検証する組だけを順番に入れ替えます。
+
+今回は4冊ごとに重みを求め直すため、第3章の勾配をゼロにする値を直接計算します。各本の残り時間を $r$、図の枚数を $f$ としたとき、$f(wf-r)$ の合計がゼロになる条件から、
+
+$$
+w=\frac{\sum fr}{\sum f^2}
+$$
+
+です。どの回にも図のある本があるので分母はゼロになりません。`@` は同じ長さの配列同士で使うと、要素を掛けて足してくれます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "3通りに分けて学習し直す（最初のコードに続けて実行）"
+books = np.vstack([train, valid])
+
+def fold_score(held):
+    p, f, t = books[~held].T
+    r = t - 2 * p - 2
+    weight = (f @ r) / (f @ f)
+    u, v, actual = books[held].T
+    base = np.mean((t.mean() - actual)**2)
+    linear = np.mean((2 * u + weight * v + 2 - actual)**2)
+    return weight, base, linear
+
+groups = np.arange(6) // 2
+results = np.array([fold_score(groups == i) for i in range(3)])
+print(results.round(3))
+print(results[:, 1:].mean(axis=0).round(3))
+```
+
+行は上から A・B、C・D、E・F を外した回です。列は図の重み、平均を返す方法の MSE、線形モデルの MSE。最後の1行は3回分の MSE の平均です。図の横軸は検証用の組、縦軸は MSE です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ2冊での成績を横に並べる"
+#| fig-alt: "平均を返す方法のMSEは検証用の組で7.25から29まで変わる。線形モデルのMSEは3回とも1を下回る。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(3.9, 2.8), layout="constrained")
+for i, name, color in [(1, "Mean", "#b5431d"), (2, "Linear", "#176c82")]:
+    bars = ax.bar(np.arange(3) + (i - 1.5) * .38,
+                  results[:, i], .38, color=color, label=name)
+    ax.bar_label(bars, fmt="%g", fontsize=9, padding=2)
+ax.set_xticks(range(3), ["A, B", "C, D", "E, F"])
+ax.set(ylabel="MSE", ylim=(0, 34))
+ax.legend(frameon=False)
+plt.show()
+```
+
+A・B を外すと残りは長い本に偏り、平均の予測は13分です。6分で読める A だけで二乗誤差が49になります。一方、線形モデルはこの回だけ図の重みが2.8に変わります。3回とも線形モデルが勝っても、先ほどの G・H では逆でした。検証の担当を交代しても、まだ出会っていない本の結果までは決まりません。
+
+### 演習　数字の出どころを点検する
+
+1. A・B を外した回の、線形モデルの MSE を手で出してください。
+2. 検証用に A・C を取り、残りを訓練用にするには `fold_score` にどんな配列を渡しますか。平均を返す方法の予測は何分ですか。
+
+::: {.callout-tip collapse="true" title="解答1　A と B の差を二乗する"}
+A は6分でぴったり、B は $4+2.8+2=8.8$ 分で1.2分足りません。$(0+1.2^2)/2=0.72$ です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　残す行と外す行を分ける"}
+`held = np.array([True, False, True, False, False, False])` とします。`~held` で反転すると訓練用の B・D・E・F が残り、予測は $(10+14+10+16)/4=12.5$ 分。`fold_score(held)[1]` はこの予測を採点した MSE です。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose(results, [[2.8, 29, .72], [3, 7.25, .5], [3, 15.25, .5]])
+np.testing.assert_allclose(fold_score(np.isin(np.arange(6), [0, 2]))[1], 21.25)
+```
+
 ## 第1部のまとめ
 
 冒頭の E をもう一度使って、何をいつ使ったか振り返ってみましょう。

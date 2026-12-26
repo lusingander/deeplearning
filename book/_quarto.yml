@@ -35,6 +35,7 @@ format:
   html:
     theme: cosmo
     css: reading.css
+    include-after-body: _sweep.html
     html-math-method: mathml
     code-copy: true
     code-overflow: scroll

@@ -225,6 +225,57 @@ np.testing.assert_array_equal(predict(0, 2), [6, 6, 10, 8])
 np.testing.assert_array_equal(predict(4, 0), [4, 8, 12, 14])
 ```
 
+## 比較実験　同じ16分になる本を探す
+
+D と同じ3ページ、図2枚の本から出発します。ページを2増やし、図を1枚減らしても、予測は16分のままでした。では図の重みを4から2に下げても、同じ移動で時間を保てるでしょうか。
+
+図の中の丸は、いずれも予測が16分になるページ数と図の枚数の組です。横がページ数 $p$、縦が図の枚数 $f$ です。バイアスとページの重みは両方とも2に固定します。
+
+```{python}
+#| code-fold: true
+#| code-summary: "16分からページ数を逆算して描く（最初のコードに続けて実行）"
+#| fig-alt: "図の重み4では図が1枚増えるごとにページ数が2減り、重み2では1減る。両方の線は図なし7ページで交わる。"
+import matplotlib.pyplot as plt
+
+def same_time(weight, target=16):
+    figures = np.arange(4)
+    pages = (target - 2 - weight * figures) / 2
+    return pages, figures
+
+fig, ax = plt.subplots(figsize=(3.9, 2.9), layout="constrained")
+for weight, style, color in [(4, "o-", "#176c82"), (2, "s--", "#b5431d")]:
+    pages, figures = same_time(weight)
+    ax.plot(pages, figures, style, color=color, label=f"w = {weight}")
+ax.annotate("D", (3, 2), xytext=(-14, -13), textcoords="offset points")
+ax.set(xlabel="p", ylabel="f", xticks=range(1, 8), yticks=range(4),
+       xlim=(0.5, 7.5), ylim=(-0.3, 3.5))
+ax.legend(loc="lower left", frameon=False)
+plt.show()
+```
+
+青の実線上の D から、図を1枚減らして右へ2進むと $(5,1)$ です。ところが重み2でこの2冊を採点すると、D は12分、移動先は14分です。赤の破線では、図1枚を減らした分を埋めるのに必要なのは1ページだけです。線は読み取り用で、丸の間の小数の枚数は使いません。
+
+### 演習　どこが動き、どこが残るか
+
+1. 2本の線が交わる本を求めてください。図の重みを10にしてもそこを通りますか。
+2. 図の重みを4に戻し、バイアスだけを2から4に変えます。予測を16分に保ち、図を2枚にしたら何ページ読めますか。`same_time` をどう直せばよいでしょうか。
+
+::: {.callout-tip collapse="true" title="解答1　図の影響が消える場所"}
+図が0枚なら、どんな重みを掛けても図の分はゼロです。$2p+2=16$ より交点は $(7,0)$。重み10でも同じです。図が1枚でもあれば二つの予測に差が付くので、交点はここだけです。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　切片の変化を調べる"}
+`pages = (target - 4 - weight * figures) / 2` とします。図2枚なら $(16-4-8)/2=2$ ページ。図の枚数によらず、準備が増えた2分の分だけ読める量は1ページずつ減り、線全体が左に平行移動します。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose(same_time(4)[0], [7, 5, 3, 1])
+np.testing.assert_allclose(same_time(2)[0], [7, 6, 5, 4])
+assert same_time(10)[0][0] == 7
+assert (16 - 4 - 4 * 2) / 2 == 2
+```
+
 ## ニューラルネットワークとのつながり
 
 **入力ごとに重みを掛け、足し合わせてバイアスを加える**。これが一つのニューロンの基本計算です。後で、異なる重みを持つニューロンを並べたり、その出力を次の層に渡したりします。
