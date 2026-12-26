@@ -80,6 +80,9 @@ document.addEventListener("DOMContentLoaded", () => {
 [パラメータ]{#term-parameter}（parameter）
 :   モデルが持つ調整可能な数。重みとバイアスを合わせて数えると、第2章の予測式には三つある。[第2章](inputs.qmd#時間を三つに分ける)
 
+[線形モデル]{#term-linear-model}（せんけいモデル / linear model）
+:   ここでは各特徴量に重みを掛けて足し、必要ならバイアスを加えて予測するモデル。ほかを固定すれば、図が1枚増えるたびに予測時間は同じ分数だけ変わる。[第2章](inputs.qmd#時間を三つに分ける)
+
 [予測]{#term-prediction}（よそく / prediction）
 :   今のモデルが入力に対して出した答え。記録された実測値と区別し、ハットを付けて書く。[第1章](one-step.qmd#予測する)
 
@@ -218,6 +221,9 @@ document.addEventListener("DOMContentLoaded", () => {
 [独立]{#term-independence}（どくりつ / independence）
 :   二つの出来事が同時に起きる確率が、それぞれの確率の積になる関係。[付録D](probability.qmd#independence)
 
+[回帰]{#term-regression}（かいき / regression）
+:   所要時間のように連続した数値を予測する課題。同じ読書記録でも、「何分かかるか」を問えば回帰、「予定に間に合うか」を問えば分類になる。[第4章](evaluation.qmd#予定に間に合うかを評価する)
+
 [分類]{#term-classification}（ぶんるい / classification）
 :   入力がどの候補に属するかを予測する課題。一つ一つの候補をクラス、正解を示す印をラベルと呼ぶ。[第5章](softmax.qmd#座標を三つの数に変える)
 
@@ -258,6 +264,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
 [ニューロン]{#term-neuron}（neuron）
 :   層の中で一つの出力を受け持つ計算単位。入力に対する重みを一組持つ。[第6章](relu.qmd#計算を二段にする)
+
+[ニューラルネットワーク]{#term-network}（neural network）
+:   ニューロンをつなぎ、入力から出力までの計算を組み立てたモデル。ある層が作った特徴を次の層の入力として使える。[第2章](inputs.qmd#ニューラルネットワークとのつながり)
+
+[深層学習]{#term-deep-learning}（しんそうがくしゅう / deep learning）
+:   多くの層を重ねたニューラルネットワークを使い、予測に役立つ途中の表現もデータから学ぶ方法。例えば文字の埋め込みから文脈を反映した特徴を作る変換まで、一緒に学習する。[第16章](comparison.qmd#位置をまとめて学習する)
 
 [線形層]{#term-linear}（せんけいそう / linear layer）
 :   入力に重み行列を掛ける層。ここではバイアスを加えるアフィン変換も含めて呼ぶ。[第6章](relu.qmd#計算を二段にする)
