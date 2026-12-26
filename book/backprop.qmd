@@ -197,4 +197,52 @@ np.testing.assert_allclose(slope / .00002, dW[0, 0], atol=1e-9)
 np.testing.assert_allclose(forward(W - .1 * dW)[-1], .377, atol=.0005)
 ```
 
+## 比較実験　勾配が途中で止まる場所を探す
+
+入力 $(1,0)$ と正解「点灯」はそのままにして、左上の重みだけを $1$ から $-1$ に変えます。予測が外れるほど、手前の重みにも強く修正がかかるでしょうか。
+
+左の青い列を下へ、右の赤い列を上へ読みます。図は $w=1$ のときの1個目のニューロンだけを抜き出したものです。中央は逆伝播で使う量です。
+
+![重み1から損失約0.387に進み、点灯確率から1を引いた勾配が三つの倍率1を通って重みまで戻る。](figures/backprop.svg){fig-alt="順伝播は w、a、h、s、損失の順。逆伝播は損失側から戻り、正の側の ReLU を通って左上の重みに約マイナス0.321が届く。" width=420px}
+
+```{python}
+#| code-fold: true
+#| code-summary: "図の右側を出力側から表示する（最初のコードに続けて実行）"
+def trace(weight):
+    trial = W.copy()
+    trial[0, 0] = weight
+    inputs, _, prob, error = forward(trial)
+    ds = prob - 1
+    dh1 = v[0] * ds
+    da1 = dh1 * (inputs[0] > 0)
+    return np.array([error, ds, dh1, da1, x[0] * da1])
+
+print("  L     ds    dh1   da1   dw")
+for weight in [1, -1]:
+    print(" ".join(f"{a:5.2f}" for a in trace(weight)))
+```
+
+表示は小数第2位までです。最初の数値の行は図と同じ条件です。次の行では損失が約0.826に増え、`ds` は約 $-0.562$。それでも `da1` と `dw` はゼロです。入力が負の側に移ったので、ReLU の箇所で変化が止まりました。重みを $-1$ から $-0.9$ に増やしても隠れ層の出力はゼロのままです。
+
+### 演習　止まった枝を診断する
+
+1. `trace(0)` の最後の値はどうなりますか。どの行の約束がその答えを決めていますか。
+2. `w = -1` のままでも、出力のバイアスだけは更新できるでしょうか。学習率0.1で更新した値を求めてください。
+
+::: {.callout-tip collapse="true" title="解答1　角での判定を読む"}
+`inputs[0] > 0` は0で偽なので、コードはこの地点での傾きとして0を使います。`trace(0)[-1]` は0です。左右の微分が一致したという意味ではありません。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　ReLU を通らない経路をたどる"}
+バイアスからスコアへの倍率は1です。勾配は `ds` と同じ約 $-0.562$ で、更新後は $-0.25-0.1\times(-0.562)\approx-0.194$。隠れ層に勾配が届かないときにも動かせます。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose(trace(1)[1:], ds)
+np.testing.assert_allclose(trace(-1), [.826, -.562, -.562, 0, 0], atol=.0005)
+assert trace(0)[-1] == 0
+np.testing.assert_allclose(b - .1 * trace(-1)[1], -.194, atol=.0005)
+```
+
 層を増やすたびに帰りの式まで書くのは大変です。次は、この数値を答え合わせに使って、帰りの計算を PyTorch に任せます。

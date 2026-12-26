@@ -193,4 +193,61 @@ np.testing.assert_allclose([losses[0], other[0]], np.log([4, 8]))
 np.testing.assert_allclose(softmax(np.log(p) + 1000), p)
 ```
 
+## 比較実験　1位が変わらなくても失点は増えるか
+
+点を一つ選び、ロジットを $(2,1,0)$、正解を B とします。全ロジットに同じ数を**足す**場合と、同じ正の数を**掛ける**場合を比べます。どちらも1位は A です。2位の B に残る確率も同じでしょうか。
+
+```{python}
+#| code-fold: true
+#| code-summary: "足し算と掛け算で B の損失を比べる（最初のコードに続けて実行）"
+logits = np.array([[2., 1., 0.]])
+
+def prob(scale):
+    return softmax(logits * scale)[0]
+
+for k in [1, 2, 3]:
+    add = softmax(logits + k)[0]
+    multiply = prob(k)
+    print(k, round(-np.log(add[1]), 3), round(-np.log(multiply[1]), 3))
+```
+
+左から、使った数、足したときの損失、掛けたときの損失です。下の図は**掛ける倍率**を変えたときの確率で、棒の右端が100%です。0倍では全て同点になります。
+
+::: {.sweep data-max="100" data-initial="1" data-unit="%"}
+
+```{python}
+#| echo: false
+#| output: asis
+print("| 倍率 | A | B | C |")
+print("|---:|---:|---:|---:|")
+for k in np.arange(0, 3.01, .25):
+    print(f"| {k:g} |", " | ".join(f"{100*v:.2f}" for v in prob(k)), "|")
+```
+
+:::
+
+倍率を1から2にすると、B 自身のロジットも1から2に上がります。それでも確率は約24.5%から約11.7%に下がります。A との点差が広がったからです。足し算ではその差が変わらず、損失は約1.408のままです。
+
+### 演習　比から逆算する
+
+1. 2倍のとき、A の確率は C の何倍ですか。丸める前のロジットで求めてください。
+2. 正解が B のまま、B だけのロジットを1から3に変えます。`softmax` を使い、変更前より損失が下がるか確かめてください。
+
+::: {.callout-tip collapse="true" title="解答1　共通の分母を消す"}
+ロジットは $(4,2,0)$。比は $e^{4-0}$ で約54.6倍です。1倍のときの比 $e^2$ の二乗になりました。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　正解の位置を固定して比べる"}
+`p_b = softmax(np.array([[2., 3., 0.]]))[0, 1]` とします。B の確率は約0.705、`-np.log(p_b)` は約0.349です。A のロジットは変えずに、B が上回りました。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose(softmax(logits + 3)[0], prob(1))
+np.testing.assert_allclose([prob(1)[1], prob(2)[1]], [.245, .117], atol=.0005)
+np.testing.assert_allclose(prob(2)[0]/prob(2)[2], np.exp(4))
+np.testing.assert_allclose(-np.log(softmax(np.array([[2., 3., 0.]]))[0, 1]),
+                           .349, atol=.0005)
+```
+
 A と B のロジットが並ぶのは $wx=y$ という直線の上です。次は選択肢を二つに絞り、**どう直線を引いても分けられない4点**を考えます。

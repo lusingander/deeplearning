@@ -79,7 +79,7 @@ ReLU を通す層で使われる He の初期化の一例では、入力が $n$ 
 
 一度の更新に使う小分けのデータを **ミニバッチ** と呼びます。今回は順番を固定し、4点ずつの損失を平均します。全16点を一巡する **1エポック** で4回、100エポックなら400回更新します。
 
-`nn.Sequential` は列挙した層を上から順に通します。`nn.Linear(2, width)` は2座標を受け取り、`width` 個の値を返す層です。今度は消灯側の重みとバイアスも学習します。
+`nn.Sequential` は列挙した層を上から順に通します。`nn.Linear(2, width)` は2座標を受け取り、`width` 個の値を返す層です。今度は消灯側の重みとバイアスも学習します。`experiment` の `optimizer` と `lr` は、後で更新方法と学習率を切り替えるための引数です。省略すると SGD と0.1を使います。
 
 ```{python}
 #| code-fold: true
@@ -94,11 +94,11 @@ x, y = grid(torch.tensor([-0.9, -0.3, 0.3, 0.9]))
 y[5] = 1
 vx, vy = grid(torch.linspace(-1, 1, 20))
 
-def experiment(width):
+def experiment(width, optimizer=torch.optim.SGD, lr=0.1):
     torch.manual_seed(8)
     net = nn.Sequential(nn.Linear(2, width), nn.ReLU(),
                         nn.Linear(width, 2))
-    opt = torch.optim.SGD(net.parameters(), lr=0.1)
+    opt = optimizer(net.parameters(), lr=lr)
     history = []
     for epoch in range(501):
         if epoch in (0, 20, 50, 100, 200, 500):
@@ -227,6 +227,66 @@ assert wide[-1][2] < narrow[-1][2]
 もう一つの方法が **Dropout** です。学習時に、隠れ層の出力の一部をランダムにゼロにします。例えば半分の確率で落とすなら、残した値を2倍する方法があります。元の値が3なら、半分は0、半分は6となり、平均は3に保たれます。特定のニューロンが毎回使えることを前提にしにくくなります。[Dropout の原論文](https://www.jmlr.org/papers/volume15/srivastava14a/srivastava14a.pdf)
 
 PyTorch でこの層を使う場合、評価の前には `net.eval()` で抽選を止め、学習に戻るときは `net.train()` に戻します。`torch.no_grad()` は勾配の記録を休む指定なので、これだけでは抽選は止まりません。今回のネットワークには Dropout が入っていないため、ここまでの数値は同じ重みなら同じ入力から繰り返し求められます。
+
+## 比較実験　学習が速いほど検証にも有利か
+
+先ほどの記録ミスを残したまま、幅64のネットワークで更新方法を比べます。初期値、4点ずつ見せる順番、周回数をそろえ、ここでは**3方式とも学習率を0.02** にします。20周目と500周目で、それぞれ検証損失が小さいのはどれでしょう。
+
+```{python}
+#| code-fold: true
+#| code-summary: "SGD、モメンタム、Adam を比較する（学習コードに続けて実行）"
+#| fig-alt: "上段ではAdamが早くゼロに近づく。下段ではAdamの検証損失が20周目以降で増え、500周目はSGDが最も低い。"
+from functools import partial
+import matplotlib.pyplot as plt
+
+methods = {
+    "SGD": torch.optim.SGD,
+    "Momentum": partial(torch.optim.SGD, momentum=.9),
+    "Adam": torch.optim.Adam,
+}
+runs = {name: experiment(64, method, .02)
+        for name, method in methods.items()}
+
+fig, axes = plt.subplots(2, 1, figsize=(4, 4.6),
+                         sharex=True, sharey=True, layout="constrained")
+styles = [("o-", "#176c82"), ("s--", "#b5431d"), ("^:", "#684698")]
+for (name, history), (style, color) in zip(runs.items(), styles):
+    epochs, train_loss, valid_loss = zip(*history)
+    for ax, values in zip(axes, [train_loss, valid_loss]):
+        ax.plot(epochs, values, style, color=color, label=name, ms=4)
+    print(name, round(valid_loss[1], 3), round(valid_loss[-1], 3))
+axes[0].set(ylabel="Train", ylim=(-.03, .76))
+axes[0].legend(frameon=False, fontsize=9)
+axes[1].set(xlabel="Epoch", ylabel="Valid")
+plt.show()
+```
+
+横はエポック、縦は上段が訓練損失、下段が検証損失です。数字の出力は各方式の20周目と500周目の検証損失です。
+
+20周目では紫の三角の Adam が約0.27で最小です。500周目に目を移すと、訓練損失はほぼゼロまで下がったのに、検証損失は約0.62まで上がりました。青い丸の SGD は同じ時点で約0.26です。
+
+同じ学習率の数字を渡しても、実際に重みが動く距離は方式ごとに違います。ここで比較したのは一つの学習率、一つの初期値での経過です。各方式に合った学習率や終了時点を探すと順位は変わり得ます。
+
+### 演習　どの時点を残すか
+
+1. モメンタムを使った場合、記録した6時点で検証損失が最小なのは何周目ですか。実際には何回更新していますか。
+2. `experiment` を毎回同じ初期値に戻さずに実行すると、比較にどんな要因が混ざりますか。結果のどこを見れば気付けるでしょうか。
+
+::: {.callout-tip collapse="true" title="解答1　記録の3列目で選ぶ"}
+`min(runs["Momentum"], key=lambda row: row[2])` で50周目、約0.261です。1周4回なので200回更新しました。記録していない49周目や51周目との優劣はわかりません。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　更新前の行を照合する"}
+乱数で決めた初期の重みが方式ごとに変わり、開始地点の違いまで含む比較になります。`[h[0] for h in runs.values()]` の損失が食い違えば、同じ条件で始められていません。損失の一致だけでは全ての重みの一致までは保証できないので、ここでは同じ構造を作る直前に乱数の種をそろえました。
+:::
+
+```{python}
+#| include: false
+assert all(h[0] == runs["SGD"][0] for h in runs.values())
+assert min(runs["Momentum"], key=lambda row: row[2])[0] == 50
+assert min(runs, key=lambda key: runs[key][1][2]) == "Adam"
+assert min(runs, key=lambda key: runs[key][-1][2]) == "SGD"
+```
 
 ## 第2部のまとめ
 

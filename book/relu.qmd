@@ -184,4 +184,71 @@ np.testing.assert_allclose(scores, [-.25, .75, .25, -.25])
 np.testing.assert_allclose(h @ [1, .1] - .25, [-.25, .75, -.15, -.25])
 ```
 
+## 比較実験　出力が小さいと傾きも小さいか
+
+同じ値を四つの関数に入れます。特に $a=-1$ の近くで、入力を右へ少し動かしたときに、**出力が下がる**関数を探してください。
+
+上段は出力、下段は傾きです。横軸は両方とも活性化関数に渡す値 $a$。第3章と同じように、左右の値を使って傾きを見積もります。ReLU の角は左右で傾きが違うので、下段の0の位置は空けます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ範囲で出力と数値微分を描く（最初のコードに続けて実行）"
+#| fig-alt: "上段は4種類の活性化関数。下段でReLUは負の側で傾き0、正の側で1。GELUは入力がマイナス1付近で傾きが負になる。"
+from math import erf, sqrt
+import matplotlib.pyplot as plt
+
+def gelu_value(a):
+    return a * (1 + np.vectorize(erf)(a / sqrt(2))) / 2
+
+def slope_of(fn, a, step=.0001):
+    return (fn(a + step) - fn(a - step)) / (2 * step)
+
+curves = [
+    ("Sigmoid", lambda a: 1 / (1 + np.exp(-a)), "#684698", ":"),
+    ("tanh", np.tanh, "#176c82", "-"),
+    ("ReLU", lambda a: np.maximum(a, 0), "#19334d", "--"),
+    ("GELU", gelu_value, "#b5431d", "-."),
+]
+axis = np.linspace(-4, 4, 401)
+fig, (top, bottom) = plt.subplots(2, 1, sharex=True,
+                                  figsize=(4, 4.6), layout="constrained")
+for ax in [top, bottom]:
+    ax.axhline(0, color="#b9c5cc", lw=1)
+    ax.axvline(0, color="#b9c5cc", lw=1)
+for name, fn, color, style in curves:
+    slope = slope_of(fn, axis)
+    if name == "ReLU":
+        slope[axis == 0] = np.nan
+    top.plot(axis, fn(axis), style, color=color, label=name, lw=2)
+    bottom.plot(axis, slope, style, color=color, lw=2)
+top.legend(frameon=False, fontsize=9, ncol=2, loc="upper left")
+top.set(ylabel="Output")
+bottom.set(xlabel="a", ylabel="Slope", yticks=[0, .5, 1])
+plt.show()
+```
+
+下段でゼロより下に沈むのは GELU です。入力が $-1$ から $-0.9$ に増えると、出力は約 $-0.159$ から $-0.166$ に下がります。対して tanh は、入力0で出力も0ですが、そこでの傾きは約1です。出力の値だけでは変化の向きも大きさも決まりません。
+
+### 演習　角と飽和を見分ける
+
+1. `slope_of` を使って、入力0でのシグモイドと tanh の傾きを比べてください。どちらが何倍大きいでしょうか。
+2. ReLU の0で左右対称に数値微分すると、図で空けた場所にどんな数が出ますか。なぜそれをそのまま微分値と呼べないのでしょうか。
+
+::: {.callout-tip collapse="true" title="解答1　同じ幅で傾きを測る"}
+`[slope_of(fn, 0.) for _, fn, _, _ in curves[:2]]` で約0.25と1が得られます。tanh が約4倍です。左右の端ではどちらも傾きが小さく、0の近くでの比がずっと続くわけではありません。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　左右で別々に測る"}
+小さな正の数を $h$ とすると、左右を結ぶ直線の傾きは $(h-0)/(2h)=0.5$ です。一方、0から右へ測ると1、左から0へ測ると0。片側ずつの値が一致しないので、0での微分値は定まりません。
+:::
+
+```{python}
+#| include: false
+np.testing.assert_allclose([slope_of(fn, 0.) for _, fn, _, _ in curves[:3]],
+                           [.25, 1, .5], atol=1e-7)
+np.testing.assert_allclose(gelu_value(np.array([-1., -.9])),
+                           [-.159, -.166], atol=.0005)
+assert slope_of(gelu_value, -1.) < 0
+```
+
 4点を分けられる重みを今回は手で選びました。学習で見つけるには、最後の損失から、手前の $x-y$ を作る重みまで戻る必要があります。途中に ReLU があっても、傾きをたどれるでしょうか？
