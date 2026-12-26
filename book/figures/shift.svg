@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300" width="432" height="360">
+  <title>原文から先頭をずらして入力と正解を作る</title>
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M0 0L6 3L0 6Z" fill="#176c82"/>
+    </marker>
+  </defs>
+  <rect width="360" height="300" rx="10" fill="#f6fafb"/>
+  <g font-family="sans-serif" fill="#19334d" font-size="15">
+    <text x="18" y="27" font-weight="bold">1文字ずらす</text>
+    <text x="342" y="27" text-anchor="end">5組</text>
+    <text x="18" y="62">入力</text><text x="18" y="119">正解</text>
+    <text x="18" y="173" font-weight="bold">2文字ずらす</text>
+    <text x="342" y="173" text-anchor="end">4組</text>
+    <text x="18" y="215">入力</text><text x="18" y="272">正解</text>
+    <g text-anchor="middle" font-size="19">
+      <rect x="66" y="39" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="88" y="64">猫</text>
+      <path d="M88 75v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="66" y="96" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="88" y="121">が</text>
+      <rect x="123" y="39" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="145" y="64">が</text>
+      <path d="M145 75v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="123" y="96" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="145" y="121">鳴</text>
+      <rect x="180" y="39" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="202" y="64">鳴</text>
+      <path d="M202 75v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="180" y="96" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="202" y="121">く</text>
+      <rect x="237" y="39" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="259" y="64">く</text>
+      <path d="M259 75v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="237" y="96" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="259" y="121">朝</text>
+      <rect x="294" y="39" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="316" y="64">朝</text>
+      <path d="M316 75v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="294" y="96" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="316" y="121">。</text>
+      <rect x="66" y="192" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="88" y="217">猫</text>
+      <path d="M88 228v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="66" y="249" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="88" y="274">鳴</text>
+      <rect x="123" y="192" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="145" y="217">が</text>
+      <path d="M145 228v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="123" y="249" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="145" y="274">く</text>
+      <rect x="180" y="192" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="202" y="217">鳴</text>
+      <path d="M202 228v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="180" y="249" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="202" y="274">朝</text>
+      <rect x="237" y="192" width="44" height="35" rx="6" fill="#d9edf0"/>
+      <text x="259" y="217">く</text>
+      <path d="M259 228v18" stroke="#176c82" stroke-width="1.7" marker-end="url(#arrow)"/>
+      <rect x="237" y="249" width="44" height="35" rx="6" fill="#fbe8de"/>
+      <text x="259" y="274">。</text>
+    </g>
+  </g>
+</svg>

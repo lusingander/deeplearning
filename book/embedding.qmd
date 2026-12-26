@@ -126,6 +126,7 @@ def fit(model, inputs, steps=100):
 
 torch.manual_seed(11)
 mlp = make_mlp()
+initial = mlp[0].weight.detach().clone()
 fit(mlp, windows(x))
 
 with torch.no_grad():
@@ -205,6 +206,74 @@ assert scores.shape == (2, 5, 11)
 assert p[:, 1].argmax(-1).tolist() == encode("鳴走")
 torch.testing.assert_close(p[0, 3], p[1, 3])
 assert .32 < loss(scores, vy).item() < .41
+```
+
+## 比較実験　学習で動かなかった文字を探す
+
+出力に11文字全部の列があるなら、入力用の埋め込みも11文字全部が動くでしょうか。特に、毎回正解になる句点「。」の行を予想してみてください。
+
+先ほどの `initial` は、更新の直前に埋め込みをコピーしたものです。`detach()` で勾配の記録から切り離し、`clone()` で値を別の場所に保存します。学習後の表との差を取り、各行で4成分での移動距離を測ります。
+
+```{python}
+#| code-fold: true
+#| code-summary: "4成分のまま距離を測る（2文字で学習するコードの後に実行）"
+final = mlp[0].weight.detach()
+distance = torch.linalg.vector_norm(final - initial, dim=1)
+for token in "猫犬が鳴眠。":
+    i = vocab.index(token)
+    print(i, token, round(distance[i].item(), 3))
+```
+
+図では、文頭の印を除いた11文字分の学習前と学習後を一緒に並べ、その22点から共通の主成分を二つ決めます。横が第1主成分、縦が第2主成分です。別々に軸を決めると、文字が動いたのか、軸が回ったのかを区別できません。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ2軸の上に6文字の移動を描く"
+#| fig-alt: "学習前の白丸から学習後の青い点への矢印。猫、犬、が、鳴、眠は移動するが、句点のID 10は同じ位置に残る。"
+import matplotlib.pyplot as plt
+
+vectors = torch.cat([initial[:V], final[:V]])
+centered = vectors - vectors.mean(0)
+# 特異値分解で、ばらつきの大きい順に軸を取り出す
+axes = torch.linalg.svd(centered, full_matrices=False).Vh[:2]
+xy = centered @ axes.T
+
+fig, ax = plt.subplots(figsize=(4, 3.2), layout="constrained")
+for i in encode("猫犬が鳴眠。"):
+    start, end = xy[i].numpy(), xy[V + i].numpy()
+    ax.scatter(*start, facecolor="white", edgecolor="#19334d", s=40)
+    if distance[i] > 0:
+        ax.annotate("", xy=end, xytext=start,
+                    arrowprops=dict(arrowstyle="->", color="#176c82", lw=2))
+    ax.scatter(*end, color="#176c82" if i != 10 else "#b5431d", s=14)
+    ax.annotate(str(i), end, xytext=(4, 5), textcoords="offset points")
+ax.set(xlabel="PC 1", ylabel="PC 2", aspect="equal")
+ax.margins(.20)
+plt.show()
+```
+
+白丸が出発点、番号は到着した文字の ID です。ID 10 の「。」だけは元の4成分で測っても距離がゼロです。正解の列には登場しても、入力は `ids[:, :-1]` なので、文末の句点が窓に入ることはありません。今回、出力の線形層と入力の表は別々の重みです。なお、主成分の軸の向きが計算環境によって反転しても、移動の有無は変わりません。
+
+### 演習　表を引いた場所を確かめる
+
+1. 文頭の印は正解になりません。こちらの埋め込みは動いたでしょうか。ID を使って確かめてください。
+2. 「猫が鳴く朝。」を「猫が鳴く。朝」に入れ替えると、「。」はどの窓に入りますか。今度は句点の行が必ず動くと言えるでしょうか。
+
+::: {.callout-tip collapse="true" title="解答1　入力専用の行を読む"}
+文頭の ID は `V` です。`distance[V].item()` はこの実行では約1.08です。各文の最初の窓で使われるので、予測が外れたときに勾配が届きます。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　使われることと、値が変わること"}
+最後の入力が「。」になり、「く。」の窓から「朝」を当てます。今度は句点の行も計算に入ります。ただし ReLU で勾配が止まるなどの理由で、使われた行でも更新量がゼロになる可能性はあります。
+:::
+
+```{python}
+#| include: false
+assert (windows(x) == V).sum().item() == len(train)
+assert distance[V] > 0 and distance[10] == 0
+assert torch.all(distance[:10] > 0)
+assert windows(torch.tensor([encode("猫が鳴く。")]))[0, -1].tolist() == encode("く。")
+torch.testing.assert_close(axes @ axes.T, torch.eye(2))
 ```
 
 「猫が」の次に「鳴」を選んだら、次の窓は「が鳴」です。ここから先は、正解の列がなくても続けられそうです。

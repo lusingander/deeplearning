@@ -232,6 +232,68 @@ for old, new in zip(before, mlp.parameters()):
     torch.testing.assert_close(old, new)
 ```
 
+## 比較実験　温度を上げると2位はどうなるか
+
+「猫が」からの最初の1文字だけを取り出します。温度を上げると1位の「鳴」の確率は下がります。では、2位の「眠」は上がり続けるでしょうか。**抽選する前の確率**を見れば、乱数の当たり外れを気にせずに比べられます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じロジットから配分を読み取る（学習コードに続けて実行）"
+#| output: false
+with torch.no_grad():
+    first = mlp(windows(torch.tensor([encode("猫が")])))[0, -1]
+
+def shares(t):
+    probs = (first / t).softmax(dim=0)
+    a, b = probs[encode("鳴眠")]
+    rest = probs.clone()
+    rest[encode("鳴眠")] = 0
+    return torch.stack([a, b, rest.sum()])
+
+for t in [.5, 1., 2., 4.]:
+    print(t, shares(t).numpy().round(3))
+```
+
+棒の右端が100%です。「ほか」は残り9文字の合計。温度0.5、1、2、4の順で「眠」と「ほか」の伸び方を見てください。
+
+::: {.sweep data-max="100" data-initial="1" data-unit="%"}
+
+```{python}
+#| echo: false
+#| output: asis
+print("| 温度 | 鳴 | 眠 | ほか |")
+print("|---:|---:|---:|---:|")
+for i in range(2, 17):
+    row = " | ".join(f"{v*100:.2f}" for v in shares(i / 4))
+    print(f"| {i/4:g} | {row} |")
+```
+
+:::
+
+「眠」は温度1で約33%、2で約40%に増えますが、4では約36%まで下がります。温度を上げると下位の9文字にも取り分が広がるからです。さらに高温にしていくと、どの文字も確率は $1/11$ に近づきます。「ほか」は9文字分なので $9/11$ に近づきます。
+
+### 演習　温度の後に候補を絞る
+
+1. Top-p を0.8にします。温度0.5と1で、それぞれ何文字残りますか。表示で迷う場合は丸める前の数で判定してください。
+2. 温度4で Top-k を2にすると、「眠」の確率は約36%のままでしょうか。絞り直した後の値を求めてください。
+
+::: {.callout-tip collapse="true" title="解答1　累計が届いた時点で止める"}
+温度0.5では「鳴」だけで約80.4%に達するので1文字、温度1では約66.9%なので「眠」を加えた2文字です。`shares(.5)[0] >= .8` で最初の判定を再現できます。境目に近いので、学習結果が違うときは手元の確率を使います。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　残した候補の合計で割る"}
+正の温度で割っても上位2文字の順番は変わりません。`a, b, _ = shares(4)` として `b / (a + b)` を計算すると約45.6%です。「ほか」に回っていた分を、残った2文字の比率で分け直しました。
+:::
+
+```{python}
+#| include: false
+for i in range(2, 17):
+    torch.testing.assert_close(shares(i / 4).sum(), torch.tensor(1.))
+assert shares(1)[1] < shares(2)[1] > shares(4)[1]
+assert first.topk(2).indices.tolist() == encode("鳴眠")
+assert shares(1)[0] < .8 < shares(1)[:2].sum()
+```
+
 ## 第3部のまとめ
 
 文字の ID は正解の列番号でもありました。11文字から選ぶために11個のロジットを作り、選んだ列を文字に戻して次の入力にしました。

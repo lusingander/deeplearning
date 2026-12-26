@@ -171,4 +171,48 @@ assert ids == [0, 2, 3, 4, 8, 10] and "".join(pieces) == train[0]
 assert split("犬が走る。") == ([1, 2, 5, 6], [2, 5, 6, 10])
 ```
 
+## 比較実験　正解をもう1文字ずらすと
+
+「猫が」のところで「鳴」を予測する問題を、「く」を予測する問題に変えてみます。入力の何文字目と正解の何文字目を対応させればよいでしょう。図では同じ列の矢印を上から下に読んでください。
+
+![同じ6文字から、1文字先を当てる5組と、2文字先を当てる4組を作る。](figures/shift.svg){fig-alt="上段で「が」の下は「鳴」、下段で「が」の下は「く」。ずらす幅を増やすと右端の列が一つ減る。" width=432px}
+
+```{python}
+#| code-fold: true
+#| code-summary: "予測する距離だけを変える（最初のコードに続けて実行）"
+def shift(text, distance):
+    ids = encode(text)
+    if not 1 <= distance < len(ids):
+        raise ValueError("ずらす幅は1以上、文の長さ未満です")
+    return ids[:-distance], ids[distance:]
+
+for distance in [1, 2]:
+    left, right = shift(train[0], distance)
+    print(decode(left), "→", decode(right))
+    print(sum(len(shift(t, distance)[0]) for t in train))
+```
+
+それぞれの2行目は訓練用の全6文から作った組数です。1文字先なら30組、2文字先なら24組。例えば下段の先頭は「猫」だけを見て「鳴」を当てる問題です。間の「が」を入力に加えると、また1文字先の問題になります。
+
+### 演習　列の対応を点検する
+
+1. 「犬が眠る夜。」を3文字ずらすと、どの入力に対して「夜」を当てますか。入力列と正解列も書き出してください。
+2. `distance=0` を許して `ids[:-distance]` と `ids[distance:]` を実行すると、2列は同じ長さになるでしょうか。先頭の検査が防いでいる間違いを説明してください。
+
+::: {.callout-tip collapse="true" title="解答1　2列目の矢印を読む"}
+入力列は「犬が眠」、正解列は「る夜。」です。「夜」に対応する入力は2列目の「が」で、左から読める範囲は「犬が」です。`shift(valid[1], 3)` を `decode` で戻して確かめられます。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　マイナスゼロもゼロ"}
+`ids[:-0]` は `ids[:0]` なので空、`ids[0:]` は全文です。長さが一致せず採点できません。両方に全文を渡すように直しても、今の文字をそのまま返せば当たる問題になってしまいます。
+:::
+
+```{python}
+#| include: false
+assert all(shift(t, 1) == split(t) for t in train + valid)
+assert [decode(row) for row in shift(train[0], 2)] == ["猫が鳴く", "鳴く朝。"]
+assert [decode(row) for row in shift(valid[1], 3)] == ["犬が眠", "る夜。"]
+assert not ids[:-0] and ids[0:] == ids
+```
+
 「猫が」と「犬が」はどちらも最後の ID が2です。最後の1文字だけを使うと、どんな予測ができるでしょうか？
