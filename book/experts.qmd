@@ -1,0 +1,77 @@
+# B-6　文字ごとに使う層を選ぶ {.unnumbered}
+
+[第15章](transformer.qmd)の FFN は、全ての位置で同じ重みを使いました。もし FFN が二つあり、それぞれの文字が片方だけを通るなら、重みが2倍になっても掛け算は2倍になるでしょうか。
+
+## 選ぶ役と変換する役
+
+**Mixture of Experts（MoE）** は、複数の変換を用意し、どれをどれだけ使うかを入力から決めます。変換を専門家、割り振りを決める部分をルーターと呼びます。ここでは二つの特徴 $(a,b)$ を見て、大きいほうの番号を選びます。
+
+| 入力 | 得点 | 選ぶ経路 | 返す値 |
+|:---|:---|:---|---:|
+| 猫 | (3, 1) | A | $a+b=4$ |
+| が | (1, 2) | B | $a-b=-1$ |
+| 鳴 | (4, 1) | A | $a+b=5$ |
+
+本物のネットワークではルーターと専門家の重みも学びます。この表は手で決めた例です。名前から、A が動物に詳しいといった役割までは読み取れません。
+
+## 比較実験　使う行だけ集めて計算する
+
+両方の出力を求めてから選んだ結果と、行を先に分けて必要な内積だけ求めた結果を照合します。最後に元の位置へ書き戻すことがポイントです。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+x = np.array([[3, 1], [1, 2], [4, 1]])
+w = np.array([[1, 1], [1, -1]])
+route = x.argmax(axis=1)
+all_scores = x @ w.T
+reference = all_scores[np.arange(len(x)), route]
+out = np.empty(len(x), dtype=int)
+for j in range(len(w)):
+    rows = np.flatnonzero(route == j)
+    out[rows] = x[rows] @ w[j]
+print(out)
+loads = np.bincount(route, minlength=2)
+np.testing.assert_array_equal(out, reference)
+assert out.tolist() == [4, -1, 5]
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "専門家Aには2件、Bには1件が届き、処理が均等には分かれない。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["A", "B"], loads,
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Tokens routed")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+全経路を通すと3文字 × 2本で内積6回、先に選べば3回です。重みはどちらも4個を持ちます。出力が一致したのは両方式で同じ1本を選んだからです。二つの値を半分ずつ混ぜた出力とは違います。
+
+## 多くの重みを持つ代わりに
+
+もし全員が A に向かえば、A は混み、B には学ぶ例も届きません。担当件数の偏りを小さくする補助損失を使ったり、処理できる上限を決めたりする設計があります。別の装置に専門家を置けば、選んだ行を運んで戻す時間も必要です。
+
+モデルを見るときには、保管する全パラメータ数、1文字が通るパラメータ数、装置間の通信量を分けてみましょう。ここまでの効率化を、どの数を減らしたいかで選べるようになります。
+
+## 演習
+
+1. 最後の文字を (1, 4) に変えると、件数と出力はどうなりますか。
+2. 専門家が8本あり、1文字あたり上位2本を使う場合、5文字で何回専門家を呼びますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+B に移るので件数は A が1、B が2です。最後の出力は $1-4=-3$ です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+文字と専門家の組で数えると10回分です。全経路なら40回分です。実際には同じ専門家への行をまとめて処理できます。
+:::
+
+**さらに読む**　[Switch Transformers の経路選択](https://arxiv.org/abs/2101.03961)

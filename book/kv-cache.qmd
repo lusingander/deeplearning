@@ -1,0 +1,166 @@
+# B-4　前の文字の K と V を再利用する {.unnumbered}
+
+「猫が」から「鳴」を選んだとします。次の「く」を選ぶとき、もう一度「猫」と「が」の K と V を作る必要はあるでしょうか。[第14章](causal-mask.qmd)で未来の文字を入れ替えた実験を思い出してください。
+
+## どこまで同じ計算か
+
+重みと位置を固定し、評価時に因果マスクを使えば、末尾に1文字増えても前の位置の特徴は変わりません。各層の K と V を残し、新しい位置の Q から参照する方法が **KV キャッシュ** です。下表の「保存済み」は K と V の両方を表します。
+
+| 入力 | 保存済み | 今作る行 | 今使う Q |
+|:---|:---|:---|:---|
+| 猫 | なし | 猫 | 猫 |
+| 猫が | 猫 | が | が |
+| 猫が鳴 | 猫・が | 鳴 | 鳴 |
+
+以前の Q は以前の位置の出力を求めるためのものです。最後の出力だけ欲しいなら使いません。新しい Q が見る相手は、保存した全行と自分自身です。
+
+## 第16章と同じ重みを両方式で使う
+
+[第16章](comparison.qmd)の1ブロック、2ヘッド、843パラメータのモデルを学習します。この章のコードを順に実行すれば、保存ファイルは不要です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "訓練文と TinyLM を用意する"
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+torch.set_num_threads(1)
+train = ["猫が鳴く朝。", "猫が鳴く夜。", "猫が眠る夜。",
+         "犬が走る朝。", "犬が走る夜。", "犬が眠る朝。"]
+vocab = "猫犬が鳴く走る眠朝夜。"
+V = len(vocab)
+
+def encode(text):
+    return [vocab.index(c) for c in text]
+
+def pairs(texts):
+    ids = torch.tensor([encode(t) for t in texts])
+    return ids[:, :-1], ids[:, 1:]
+
+x, y = pairs(train)
+
+def loss(scores, labels):
+    return F.cross_entropy(scores.reshape(-1, V), labels.flatten())
+
+def fit(model, inputs, steps=100):
+    opt = torch.optim.Adam(model.parameters(), lr=0.02)
+    for _ in range(steps):
+        opt.zero_grad()
+        error = loss(model(inputs), y)
+        error.backward()
+        opt.step()
+
+class TinyLM(nn.Module):
+    def __init__(self, heads=2):
+        super().__init__()
+        self.token = nn.Embedding(V, 8)
+        self.position = nn.Embedding(5, 8)
+        self.norm1 = nn.LayerNorm(8)
+        self.attn = nn.MultiheadAttention(8, heads, batch_first=True)
+        self.norm2 = nn.LayerNorm(8)
+        self.ff = nn.Sequential(nn.Linear(8, 16), nn.ReLU(),
+                                nn.Linear(16, 8))
+        self.readout = nn.Sequential(nn.LayerNorm(8), nn.Linear(8, V))
+
+    def forward(self, ids, span=None):
+        n = ids.size(1)
+        h = self.token(ids) + self.position(torch.arange(n))
+        mask = torch.ones(n, n, dtype=torch.bool).triu(1)
+        if span is not None:
+            if span < 1:
+                raise ValueError("現在の文字を含めて1文字以上です")
+            mask |= torch.ones_like(mask).tril(-span)
+        a = self.norm1(h)
+        mix, _ = self.attn(a, a, a, attn_mask=mask, need_weights=False)
+        h = h + mix
+        h = h + self.ff(self.norm2(h))
+        return self.readout(h)
+
+torch.manual_seed(16)
+net = TinyLM()
+fit(net, x)
+net.eval()
+assert sum(p.numel() for p in net.parameters()) == 843
+```
+
+Attention の入力8成分は、線形変換で24成分になります。これを Q・K・V の順に8成分ずつ切り、さらに2ヘッドに分けます。以下では文を1本に限定し、保存する形を **2ヘッド × 位置数 × 4成分** にします。
+
+```{python}
+#| code-fold: true
+#| code-summary: "1文字分の計算を取り出す"
+@torch.no_grad()
+def step(net, token, cache):
+    pos = 0 if cache is None else cache[0].size(1)
+    h = net.token(torch.tensor([token])) + net.position(torch.tensor([pos]))
+    m = net.attn
+    qkv = F.linear(net.norm1(h), m.in_proj_weight, m.in_proj_bias)
+    q, k, v = qkv.reshape(3, 2, 1, 4)
+    if cache is not None:
+        k = torch.cat([cache[0], k], dim=1)
+        v = torch.cat([cache[1], v], dim=1)
+    weights = (q @ k.transpose(1, 2) / 4**.5).softmax(dim=-1)
+    mix = (weights @ v).reshape(1, 8)
+    h = h + m.out_proj(mix)
+    h = h + net.ff(net.norm2(h))
+    return net.readout(h)[0], (k, v)
+```
+
+見落としやすいのは `pos` です。新しい入力はいつも1文字ですが、位置は0、1、2と進みます。また1行だけの問い合わせに対して未来の K はそもそも渡していません。途中の複数位置を一括で計算するときには、再び因果マスクが必要です。
+
+## 比較実験　11個のロジットを全て照合する
+
+上位1文字が一致しても、2位以下の確率まで同じとは限りません。最初の2文字を渡してから貪欲法で生成し、同じ書き出しを使った通常の計算と毎回比べます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "5位置で差と保存量を測る"
+ids = encode("猫が")
+cache = None
+counts = []
+with torch.no_grad():
+    for i in range(5):
+        saved, cache = step(net, ids[i], cache)
+        full = net(torch.tensor([ids[:i+1]]))[0, -1]
+        torch.testing.assert_close(saved, full, atol=2e-5, rtol=2e-5)
+        counts.append(sum(t.numel() for t in cache))
+        print(i, f"{(saved-full).abs().max():.2g}", counts[-1])
+        if i >= 1:
+            ids.append(saved.argmax().item())
+print("".join(vocab[j] for j in ids))
+assert counts == [16, 32, 48, 64, 80]
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "5位置まで毎回全文に射影をかけると延べ15行、再利用すると5行。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["Full", "Cached"], [sum(range(1, 6)), len(counts)],
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Rows projected")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+各行で作る K と V は合わせて16個。最後は80個、float32 なら320バイトを持ち越します。層が増えると層ごとにこの表が必要です。図の15対5は射影をかける行数で、速度が3倍という意味ではありません。新しい Q と全ての K の内積は依然として必要です。
+
+実装を追いやすくするため、毎回 `torch.cat` で表をつなぎました。このコピーにも費用がかかります。高速化を測るなら、先に保存場所を用意した版も比較対象になります。
+
+## 演習
+
+1. 同じ形のブロックが4層、入力が5文字なら、1文分の保存量は何バイトですか。
+2. 「猫が」の保存結果から「犬が」を生成したい場合、どこから作り直しますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+各層で320バイト、4層で1,280バイトです。重みや作業用の一時領域は別です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+先頭からです。共通しているのは末尾の「が」だけです。複数層では前の文字が変わると後続の層の「が」の特徴も変わります。
+:::
+
+**さらに読む**　[逐次生成における K・V の保存と共有](https://arxiv.org/abs/1911.02150)

@@ -36,6 +36,14 @@ book:
         - instruction.qmd
         - lora.qmd
         - preference.qmd
+    - part: "発展編B　大きなモデルを効率よく動かす"
+      chapters:
+        - parallel.qmd
+        - precision.qmd
+        - quantization.qmd
+        - kv-cache.qmd
+        - fast-attention.qmd
+        - experts.qmd
   appendices:
     - symbols.qmd
     - linear-algebra.qmd

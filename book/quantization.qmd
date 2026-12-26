@@ -1,0 +1,77 @@
+# B-3　整数に丸めると何が消えるか {.unnumbered}
+
+同じ層の重みに1と0.06が混ざっています。最大の1をぎりぎり保存できるように目盛りを刻むと、0.06は残るでしょうか。
+
+## 整数と縮尺を対にする
+
+**量子化** では、連続した値を限られた段階で表します。ここではゼロを中心に左右対称な目盛りを作り、4ビットなら $-7$ から7、8ビットなら $-127$ から127を使います。対称にするため最小の整数を一つ使いません。
+
+最大の絶対値が1なら、4ビットの目盛り幅は $s=1/7$。重みを $s$ で割って最寄りの整数にし、使うときには $s$ を掛けます。0.06は0.42目盛りなので0になります。0.08なら0.56目盛りで1になり、復元値は約0.143です。
+
+## 比較実験　同じ入力の予測まで追う
+
+[第2章](inputs.qmd)のように重みと入力の内積を取り、丸める前後を比べます。小さな値だけでできた2行目も、まずは表全体と同じ目盛りを使います。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+w = np.array([[1., .06], [.06, .08]])
+x = np.array([2., 4.])
+
+def restore(w, bits, axis=None):
+    limit = 2**(bits-1) - 1
+    peak = np.max(abs(w), axis=axis, keepdims=True)
+    scale = np.where(peak == 0, 1., peak / limit)
+    code = np.clip(np.rint(w / scale), -limit, limit)
+    return code * scale
+
+errors = []
+for bits, axis in [(8, None), (4, None), (4, 1)]:
+    approx = restore(w, bits, axis)
+    pred = approx @ x
+    print(pred.round(4))
+    errors.append(np.max(abs(pred - w @ x)))
+np.testing.assert_allclose(w @ x, [2.24, .44])
+assert restore(w, 4)[0, 1] == 0
+assert errors[0] < errors[1]
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "予測の最大絶対誤差は8ビットで小さく、4ビットでは行ごとの縮尺でも1行目の誤差が残る。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["8 bit", "4 bit", "4 / row"], errors,
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Max absolute error")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+右端では各行に別の縮尺を持たせました。2行目なら最大値が0.08なので0.06が残ります。ところが1行目では何も変わらず、最大誤差は0.24のままです。集計した値だけでは、2行目の改善が隠れます。
+
+## 容量を見積もるときの注意
+
+この Python は目盛りを再現しており、実際の配列は浮動小数点のままです。4ビットを2個ずつ1バイトに詰めたとしても、別に縮尺を保存します。例えば128個を1組にして縮尺に2バイト使うなら、合計は64＋2で66バイトです。実際の速度には、詰めた重みを読み出して計算する処理も効きます。
+
+[A-4](lora.qmd)の差分を後から足す場合、足してから丸めるか、丸めた元の重みに差分を加えるかでも値は変わります。
+
+## 演習
+
+1. 0.06だけの行に4ビットの行別量子化を使うとどうなりますか。
+2. 入力の2成分目を4から8に変えると、4ビットの1行目の誤差はいくつですか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+目盛り幅は $0.06/7$ なので整数7で表せます。復元すると丸め誤差の範囲で0.06です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+落ちた重みは0.06です。影響は $0.06\times8=0.48$ に倍増します。
+:::
+
+**さらに読む**　[整数での推論に向けた量子化](https://arxiv.org/abs/1712.05877)

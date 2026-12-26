@@ -1,0 +1,88 @@
+# B-5　Attention の大きな表をどこまで持つか {.unnumbered}
+
+[B-4](kv-cache.qmd)で保存した K・V と、[第13章](attention.qmd)で色を塗った配分の表は別物です。文を2倍に伸ばすと、前者は位置が2倍、後者は行と列がともに2倍になります。二つの表には違う工夫が効きます。
+
+## 配分の表を一度に作らずに混ぜる
+
+ある問い合わせに対し、スコアの指数が順に1、1、2、4、受け取る値が0、2、3、5だとします。答えは $(0+2+6+20)/8=3.5$ です。
+
+| 参照先 | 指数の和 | 値を掛けた和 | 区間の平均 |
+|:---|---:|---:|---:|
+| 前半 | 2 | 2 | 1 |
+| 後半 | 6 | 26 | 約4.33 |
+
+区間の平均同士を単純平均すると約2.67です。分母の2と6を忘れてしまいました。**分子と分母を別々に足し、最後に割る** と元の答えに戻ります。
+
+## 比較実験　途中で最大値が変わったら
+
+[付録E](exponents.qmd#logsumexp)のように最大値を引く場合も、途中の計算を引き継げます。以前の最大値を $m$、新しい最大値を $M$ とすると、以前の分子と分母にはどちらも $e^{m-M}$ を掛けます。これで新しい目盛りにそろいます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import numpy as np
+
+scores = 1000 + np.log([1., 1., 2., 4.])
+v = np.array([0., 2., 3., 5.])
+
+def tiled(width):
+    m, num, den = -np.inf, 0., 0.
+    for i in range(0, len(v), width):
+        s = scores[i:i+width]
+        M = max(m, s.max())
+        old = np.exp(m - M)
+        a = np.exp(s - M)
+        num = old*num + a @ v[i:i+width]
+        den = old*den + a.sum()
+        m = M
+    return num / den
+
+answers = [tiled(k) for k in (1, 2, 4)]
+print(np.round(answers, 4))
+np.testing.assert_allclose(answers, 3.5)
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "一度に読む幅を1、2、4に変えても出力は全て3.5。"
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["1", "2", "4"], answers,
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Mixed value")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+ax.set_xlabel("Block width")
+plt.show()
+```
+
+**FlashAttention** はこのような区画ごとの計算を使い、GPU の高速な小容量メモリで作業して、大きなメモリとの読み書きを減らします。上の例は1行の算術を再現しました。参照先の数自体を減らしたわけではなく、GPU 用の実装や性能測定も含みません。
+
+## 保存する K・V の組を減らす
+
+今度は Q が4ヘッドで、各ヘッドの幅が4だとします。各 Q がどの K・V を参照するかを記号で描きます。
+
+| 方式 | Q1 | Q2 | Q3 | Q4 |
+|:---|:---:|:---:|:---:|:---:|
+| MHA | A | B | C | D |
+| GQA | A | A | B | B |
+| MQA | A | A | A | A |
+
+Grouped-Query Attention はグループで共有し、Multi-Query Attention は全てで1組を共有します。5位置なら K・V は順に160、80、40個です。配分は各 Q で別々に作れます。こちらはモデルの重みの持ち方まで変わるので、学習済みの別々の K・V を単に捨てても同じ出力にはなりません。
+
+## 演習
+
+1. 以前の最大値が1000、新しい最大値が1000＋log 2 のとき、以前の和に掛ける数は何ですか。
+2. 8個の Q が2個ずつ K・V を共有すると、通常の MHA の何割を保存しますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+$e^{-\log 2}=1/2$。分子と分母の両方を半分にします。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+K・V は4組です。幅と位置数が同じなら8組の半分、5割です。
+:::
+
+**さらに読む**　[FlashAttention](https://arxiv.org/abs/2205.14135) ・ [GQA](https://arxiv.org/abs/2305.13245) ・ [MQA](https://arxiv.org/abs/1911.02150)

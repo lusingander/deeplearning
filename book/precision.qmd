@@ -1,0 +1,74 @@
+# B-2　同じ16ビットでも何が違うか {.unnumbered}
+
+1という重みに0.001を足すと1.001です。ところが保存して読み直すと1に戻る形式があります。一方で、その形式が別の16ビット形式より大きな値を保存できるのはなぜでしょう。
+
+## 桁の置き場所を比べる
+
+浮動小数点数は、正負、桁の位置を動かす指数、細かな数字を表す部分にビットを配ります。正規化された2進数では先頭の1を省略して保存できます。
+
+| 形式 | 符号 | 指数 | 仮数の小数部 |
+|:---|---:|---:|---:|
+| float32 | 1 | 8 | 23 |
+| float16 | 1 | 5 | 10 |
+| bfloat16 | 1 | 8 | 7 |
+
+1以上2未満では、小数部が10ビットなら隣までの間隔は $2^{-10}$、7ビットなら $2^{-7}$ です。後者は約0.0078。1.001を入れると、次の値より1のほうが近くなります。
+
+## 比較実験　小さな更新と大きな値を同時に保存する
+
+同じ2個の数を三つの型に入れ、比較用に float32 に戻します。後から桁を増やしても、最初に落とした情報は戻りません。
+
+```{python}
+#| code-fold: true
+#| code-summary: "Python コード"
+import torch
+
+types = [torch.float32, torch.float16, torch.bfloat16]
+x = torch.tensor([1.001, 100000.])
+steps = []
+for dtype in types:
+    y = x.to(dtype)
+    print(dtype, y.float().tolist(), y.element_size())
+    steps.append(torch.finfo(dtype).eps)
+assert x.half()[0] > 1 and x.bfloat16()[0] == 1
+assert torch.isinf(x.half()[1]) and torch.isfinite(x.bfloat16()[1])
+```
+
+```{python}
+#| code-fold: true
+#| code-summary: "比較結果を図にする"
+#| fig-alt: "1から次の数までの間隔を2進の小数部のビット数で表示。float32は23、float16は10、bfloat16は7。"
+import math
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(4, 2.6), layout="constrained")
+bars = ax.bar(["FP32", "FP16", "BF16"], [-math.log2(v) for v in steps],
+              color=["#176c82", "#b5431d"])
+ax.set_ylabel("Fraction bits")
+ax.bar_label(bars, fmt="%.3g", padding=3)
+ax.margins(y=.24)
+plt.show()
+```
+
+float16 では1.0009765625が残りますが、100,000は表現できず無限大です。bfloat16 では大きいほうは99,840として残り、小さいほうが1になります。指数の広さと1付近の細かさでは、選ぶ基準が違います。
+
+## 混合精度で守る値
+
+[第1章](one-step.qmd)では少しずつ重みを動かしました。細かな更新を毎回丸めると、何度足しても動かないことがあります。そこで行列積には低精度を使い、更新用の重みや一部の集計は float32 に保つ、といった使い分けをします。これが **混合精度** の考え方です。
+
+float16 の逆伝播で小さな勾配がゼロになる場合には、損失を大きくしてから逆伝播し、更新の前に勾配を同じ倍率で割り戻す方法があります。大きくしすぎると今度はあふれるので、有限な値かどうかも調べます。
+
+## 演習
+
+1. 1から次の bfloat16 の値までの間隔は float16 の何倍ですか。
+2. 第16章の843個の重みだけを32ビットから16ビットにすると何バイト減りますか。
+
+::: {.callout-tip collapse="true" title="解答1"}
+$2^{-7}/2^{-10}=8$ 倍です。指数のビット数の比ではありません。
+:::
+
+::: {.callout-tip collapse="true" title="解答2"}
+1個につき2バイトなので1,686バイトです。途中の出力、勾配や更新用の記録はこの数に含みません。
+:::
+
+**さらに読む**　[混合精度による学習](https://arxiv.org/abs/1710.03740)
