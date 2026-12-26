@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 544" width="450" height="680">
+  <title>2文3文字の入力が二つの残差接続を通る経路</title>
+  <defs>
+    <marker id="flow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#176c82"/></marker>
+    <marker id="skip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#b5431d"/></marker>
+  </defs>
+  <rect width="360" height="544" rx="12" fill="#f6fafb"/>
+  <g font-size="15" font-family="sans-serif" text-anchor="middle" fill="#19334d">
+    <text x="180" y="26" font-weight="bold">文字 ID　2 × 3</text>
+    <path d="M180 33V47" stroke="#176c82" stroke-width="2" marker-end="url(#flow)"/>
+    <rect x="54" y="50" width="252" height="40" rx="7" fill="#19334d"/>
+    <text x="180" y="76" fill="white">文字 ＋ 位置　2 × 3 × 8</text>
+    <g transform="translate(0 90)">
+      <g fill="none" stroke="#176c82" stroke-width="2" marker-end="url(#flow)">
+        <path d="M180 0V29"/>
+        <path d="M180 62V76"/>
+        <path d="M180 112V129"/>
+      </g>
+      <path d="M180 14H25V147H161" stroke="#b5431d" stroke-width="2" fill="none" marker-end="url(#skip)"/>
+      <text x="45" y="86" font-size="14" fill="#9a3918" transform="rotate(-90 45 86)">そのまま</text>
+      <rect x="67" y="32" width="226" height="30" rx="6" fill="#e5ebef"/>
+      <text x="180" y="52">LayerNorm</text>
+      <rect x="67" y="79" width="226" height="33" rx="6" fill="#cce9ed"/>
+      <text x="180" y="101" font-weight="bold">Attention　4 ＋ 4 → 8</text>
+      <circle cx="180" cy="147" r="15" stroke="#b5431d" fill="#fbe8de"/>
+      <text x="180" y="153" font-size="19">+</text>
+      <text x="258" y="152">2 × 3 × 8</text>
+    </g>
+    <g transform="translate(0 254)">
+      <g fill="none" stroke="#176c82" stroke-width="2" marker-end="url(#flow)">
+        <path d="M180 0V29"/>
+        <path d="M180 62V76"/>
+        <path d="M180 112V129"/>
+      </g>
+      <path d="M180 14H25V147H161" stroke="#b5431d" stroke-width="2" fill="none" marker-end="url(#skip)"/>
+      <text x="45" y="86" font-size="14" fill="#9a3918" transform="rotate(-90 45 86)">そのまま</text>
+      <rect x="67" y="32" width="226" height="30" rx="6" fill="#e5ebef"/>
+      <text x="180" y="52">LayerNorm</text>
+      <rect x="67" y="79" width="226" height="33" rx="6" fill="#cce9ed"/>
+      <text x="180" y="101" font-weight="bold">FFN　8 → 16 → 8</text>
+      <circle cx="180" cy="147" r="15" stroke="#b5431d" fill="#fbe8de"/>
+      <text x="180" y="153" font-size="19">+</text>
+      <text x="258" y="152">2 × 3 × 8</text>
+    </g>
+    <path d="M180 416V440" stroke="#176c82" stroke-width="2" marker-end="url(#flow)"/>
+    <rect x="54" y="443" width="252" height="36" rx="7" fill="#e5ebef"/>
+    <text x="180" y="466">LayerNorm → 線形層</text>
+    <path d="M180 479V493" stroke="#176c82" stroke-width="2" marker-end="url(#flow)"/>
+    <rect x="54" y="496" width="252" height="35" rx="7" fill="#19334d"/>
+    <text x="180" y="519" fill="white">ロジット　2 × 3 × 11</text>
+  </g>
+</svg>

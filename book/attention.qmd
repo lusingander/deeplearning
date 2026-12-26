@@ -167,4 +167,60 @@ torch.testing.assert_close(out[-1], torch.tensor([1.5035, 3.0070]), atol=.0001, 
 torch.testing.assert_close(out[-1] - (weights @ changed)[-1], manual[0] * V[0])
 ```
 
+## 比較実験　問い合わせを一つだけ反転する
+
+3文字目の Q を $(1,1)$ から $(-1,-1)$ に変えます。K と V は元のままにします。重みの表では、3行目と3列目のどちらが変わるでしょうか。
+
+図では縦が問い合わせる位置、横が参照する位置で、どちらも0が「猫」、1が「が」、2が「鳴」です。色の濃さは重みの大きさを表します。左が元の表、右が反転後です。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ色の目盛りで重みを比べる（最初のコードに続けて実行）"
+#| fig-alt: "左から右へ移ると最下行の右端が0.50から0.20へ下がり、左の2枠が0.25から0.40へ上がる。上の2行は全く変わらない。"
+import matplotlib.pyplot as plt
+
+flipped = Q.clone()
+flipped[2] *= -1
+other = (flipped @ K.T / math.sqrt(2)).softmax(dim=-1)
+
+fig, panels = plt.subplots(1, 2, figsize=(4.2, 2.6), layout="constrained")
+for ax, grid, title in zip(panels, [weights, other], ["Q", "Q[2] × (−1)"]):
+    ax.imshow(grid, vmin=0, vmax=.55, cmap="Blues")
+    ax.set(title=title, xticks=range(3), yticks=range(3), xlabel="K")
+    for i in range(3):
+        for j in range(3):
+            val = grid[i, j].item()
+            ax.text(j, i, f"{val:.2f}", ha="center", va="center",
+                    color="white" if val >= .35 else "#19334d", fontsize=10)
+panels[0].set_ylabel("Q")
+plt.show()
+```
+
+変わるのは3行目だけです。内積が $(1,1,2)$ から $(-1,-1,-2)$ に変わり、元は一番重かった「鳴」が今度は一番軽くなりました。他の位置から「鳴」を見るときに使うのは K です。そこは触っていません。
+
+### 演習　重みの表から出力を読む
+
+1. 反転後の3行目を使って V を混ぜると、2成分はおよそいくつですか。
+2. Q を元に戻し、今度は K の3行目だけを反転します。変わるのはスコア表のどこですか。softmax 後も同じ範囲でしょうか。
+
+::: {.callout-tip collapse="true" title="解答1　列ごとに V を掛ける"}
+表示の値なら $0.40(2,0)+0.40(0,4)+0.20(2,4)$ で約 $(1.2,2.4)$。丸める前の値では `(other @ V)[2]` が約 $(1.198,2.396)$ です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　スコアと配分を分けて考える"}
+`K.T` の3列目だけが反転するので、スコアも3列目だけが変化します。今回は3行ともその列の内積がゼロではなく、全行で分母が変わります。softmax の後では、ほかの2列も含む9個全ての重みが変わります。
+:::
+
+```{python}
+#| include: false
+torch.testing.assert_close(other[:2], weights[:2])
+torch.testing.assert_close((other @ V)[2], torch.tensor([1.198, 2.396]),
+                           atol=.0005, rtol=0)
+flipped_k = K.clone()
+flipped_k[2] *= -1
+new_scores = Q @ flipped_k.T / math.sqrt(2)
+torch.testing.assert_close(scores[:, :2], new_scores[:, :2])
+assert not torch.isclose(new_scores.softmax(-1), weights).any()
+```
+
 重みの表の1行目にも「が」と「鳴」の取り分があります。「猫」から次の「が」を当てるはずの位置で、すでに答えが見えています。次はこの抜け道をふさぎます。

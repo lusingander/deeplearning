@@ -26,7 +26,7 @@ $$
 
 正解も同じ順で30個に並べます。この平均損失を使って一度更新します。MLP と Transformer はともに Adam、学習率0.02で100回更新します。回数表は[第10章](bigram.qmd)のとおり各組に0.1を足し、一度数えたら完成です。
 
-最初のコードはデータとモデルの定義です。この章だけで実行できます。`fit` が二つのネットワークで共通の学習ループです。
+最初のコードはデータとモデルの定義です。この章だけで実行できます。`fit` が二つのネットワークで共通の学習ループです。前章の `TinyLM` に、後で参照範囲を絞るための引数 `span` を追加しました。省略したときの動きは同じです。
 
 ```{python}
 #| code-fold: true
@@ -83,21 +83,25 @@ def fit(model, inputs, steps=100):
 
 
 class TinyLM(nn.Module):
-    def __init__(self):
+    def __init__(self, heads=2):
         super().__init__()
         self.token = nn.Embedding(V, 8)
         self.position = nn.Embedding(5, 8)
         self.norm1 = nn.LayerNorm(8)
-        self.attn = nn.MultiheadAttention(8, 2, batch_first=True)
+        self.attn = nn.MultiheadAttention(8, heads, batch_first=True)
         self.norm2 = nn.LayerNorm(8)
         self.ff = nn.Sequential(nn.Linear(8, 16), nn.ReLU(),
                                 nn.Linear(16, 8))
         self.readout = nn.Sequential(nn.LayerNorm(8), nn.Linear(8, V))
 
-    def forward(self, ids):
+    def forward(self, ids, span=None):
         n = ids.size(1)
         h = self.token(ids) + self.position(torch.arange(n))
         mask = torch.ones(n, n, dtype=torch.bool).triu(1)
+        if span is not None:
+            if span < 1:
+                raise ValueError("現在の文字を含めて1文字以上です")
+            mask |= torch.ones_like(mask).tril(-span)
         a = self.norm1(h)
         mix, _ = self.attn(a, a, a, attn_mask=mask, need_weights=False)
         h = h + mix
@@ -319,6 +323,85 @@ with torch.no_grad():
 ::: {.callout-note collapse="true" title="発展　ブロックを二つ重ねると窓の外まで届く？"}
 各位置が自分と一つ前だけを見られるとします。1ブロック目で「眠」は「が」の情報を受け取れます。2ブロック目の「る」は、その情報の入った「眠」を見られます。そのため、直接参照するのは2位置でも、元の入力では「が眠る」の3文字が影響し得ます。層ごとの制限と、モデル全体で届く範囲を分けて考えます。
 :::
+
+## 比較実験　何文字見えたら猫と犬を区別できるか
+
+ここで最初の問いを実際に試します。学習済みの `tiny` をそのまま使い、推論のときだけ `span` を変えます。「る」の位置で「朝」に付く確率を、猫の文と犬の文で比べましょう。
+
+| 幅 | 猫の文で見える部分 | 犬の文で見える部分 |
+|---:|:---|:---|
+| 1 | る | る |
+| 2 | 眠る | 眠る |
+| 3 | が眠る | が眠る |
+| 4 | 猫が眠る | 犬が眠る |
+
+`triu(1)` で未来を隠した表に、`tril(-span)` で遠い過去を隠す表を重ねます。`|=` は、どちらか一方でも禁止された欄を禁止にします。入力を途中で切り取ると位置の番号も変わるので、4文字とも同じ位置に残して、参照できる範囲だけを変えます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "学習後のマスクだけを変える（学習と採点の後に実行）"
+import matplotlib.pyplot as plt
+
+prefixes = vx[:, :4]  # 猫が眠る、犬が眠る
+with torch.no_grad():
+    morning = []
+    for span in range(1, 5):
+        last = tiny(prefixes, span=span)[:, -1, :]
+        morning.append(last.softmax(dim=-1)[:, vocab.index("朝")])
+    morning = torch.stack(morning)
+
+for span, row in enumerate(morning, start=1):
+    print(span, *[f"{p.item():.2%}" for p in row])
+```
+
+左から参照できる文字数、猫の文での「朝」の確率、犬の文での「朝」の確率です。図は二つの確率を同じ縦軸に置き、横軸に現在を含む文字数を取ったものです。
+
+```{python}
+#| code-fold: true
+#| code-summary: "参照範囲と「朝」の確率を描く"
+#| fig-alt: "1文字から3文字まで猫と犬の確率が一致し、どちらも朝は1%未満。4文字で犬の文だけ約99%まで上がる。"
+fig, ax = plt.subplots(figsize=(4, 2.8), layout="constrained")
+ax.plot(range(1, 5), 100 * morning[:, 0], "o-", ms=9,
+        markerfacecolor="white", color="#176c82", label="Cat")
+ax.plot(range(1, 5), 100 * morning[:, 1], "s--", ms=4,
+        color="#b5431d", label="Dog")
+ax.set(xlabel="Visible tokens", ylabel="P(morning)  (%)",
+       xticks=range(1, 5), ylim=(-6, 106))
+ax.legend(loc="upper left", frameon=False)
+plt.show()
+```
+
+3文字までは青い丸と赤い四角が重なります。4文字に広げると、猫では「朝」が約1%、犬では約99%です。見える範囲に文頭が入った瞬間に、訓練文にあった組み合わせへ予測が分かれました。
+
+もう一つ注目したいのは、文頭が見えないときにも朝と夜が半々には戻らないことです。この重みは文頭が見える設定で学習しました。学習済みのモデルから手がかりを隠すことと、初めから同じ手がかりを使えない条件で学習することの違いが、ここに表れています。
+
+### 演習　見えている範囲と採点をつなぐ
+
+1. 3文字までしか参照できないとき、「朝」以外の10文字のロジットも、猫と犬で同じと言えるでしょうか。コードで確かめてください。
+2. 幅4のまま、検証文の時刻を2文とも「朝」にすると、4番目の予測ではどちらの文の損失が大きくなりますか。ほかの位置は採点せず、2文の平均を求めてください。
+
+::: {.callout-tip collapse="true" title="解答1　最後の位置の全列を比較する"}
+同じになります。1ブロックの入力で見える3文字と位置が全て同じなので、Attention の出力も、その後の各位置での計算も一致します。先頭の「猫」と「犬」の位置の出力まで同じになるわけではありません。
+
+```{python}
+with torch.no_grad():
+    both = tiny(prefixes, span=3)
+torch.testing.assert_close(both[0, -1], both[1, -1])
+```
+:::
+
+::: {.callout-tip collapse="true" title="解答2　確率を別々に採点してから平均する"}
+猫の文のほうが大きくなります。`-morning[3].log().mean().item()` で約2.45です。確率を先に平均してから対数を取ると、猫の文での大きな外れが隠れてしまいます。犬の「朝」は訓練文にあるので、新しい検証成績としては使いません。
+:::
+
+```{python}
+#| include: false
+torch.testing.assert_close(morning[:3, 0], morning[:3, 1])
+assert morning[3, 0] < .1 and morning[3, 1] > .9
+with torch.no_grad():
+    torch.testing.assert_close(tiny(prefixes, span=4), tiny(prefixes))
+    assert not torch.allclose(both[0, 0], both[1, 0])
+```
 
 ### 規模を大きくするときの物差し
 

@@ -164,4 +164,64 @@ torch.testing.assert_close(predict("猫が鳴", True, False)[-1],
 assert not torch.isclose(a[-1], predict("が猫鳴", True)[-1])
 ```
 
+## 比較実験　隠したはずの文字が効いていないか
+
+「が」の位置から「猫・が・鳴」を見る1行に絞ります。最初の二つのスコアは位置情報を加えたときのまま、最後の「鳴」のスコアだけを $-4$ から4まで動かします。最後の重みは必ずゼロにします。
+
+「猫」の取り分はどうなるでしょうか。softmax の **前** に隠す場合と、softmax の **後** に最後の重みだけをゼロにする場合を比べます。
+
+```{python}
+#| code-fold: true
+#| code-summary: "隠す順序を変えて最初の列を比べる（最初のコードに続けて実行）"
+#| fig-alt: "横は未来のスコア、縦は猫の取り分。先に隠すと約0.330で一定、後でゼロにするだけだと未来のスコアにつれて下がる。"
+import matplotlib.pyplot as plt
+
+last = torch.linspace(-4, 4, 81)
+known = torch.tensor([1., 2.]) / math.sqrt(2)
+rows = torch.cat([known.expand(len(last), 2), last[:, None]], dim=1)
+
+before = rows.clone()
+before[:, 2] = -torch.inf
+before = before.softmax(-1)
+after = rows.softmax(-1)
+after[:, 2] = 0
+
+fig, ax = plt.subplots(figsize=(3.9, 2.7), layout="constrained")
+ax.plot(last, before[:, 0], color="#176c82", lw=2, label="Before")
+ax.plot(last, after[:, 0], "--", color="#b5431d", lw=2, label="After")
+ax.set(xlabel="Future score", ylabel="Weight on position 0",
+       ylim=(0, .39), xticks=[-4, -2, 0, 2, 4])
+ax.legend(loc="lower left", frameon=False)
+plt.show()
+```
+
+横軸は未来のスコア、縦軸は「猫」の重みです。青の実線は約0.330で水平です。赤の破線では、未来のスコアが大きいほど「猫」の取り分が減ります。隠した列だけを見るテストでは、どちらもゼロなので違いに気づけません。
+
+### 演習　行全体を検査する
+
+1. 未来のスコアが0のとき、後でゼロにした行の合計はいくつでしょうか。先に隠した行と比べてください。
+2. `after` の各行を、その行の合計で割り直します。図のどちらの線に重なるでしょうか。81行まとめて一致を確かめるにはどう書きますか。
+
+::: {.callout-tip collapse="true" title="解答1　中央の行を読む"}
+`after[40].sum()` は約0.86です。分母に $e^0=1$ が残り、その分の約0.14が消えました。`before[40].sum()` は1です。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　見える位置の間で配り直す"}
+元の分母が割り算で打ち消され、青の実線に重なります。
+
+```{python}
+fixed = after / after.sum(dim=1, keepdim=True)
+torch.testing.assert_close(fixed, before)
+```
+
+ただし、未来のスコアが極端に大きいと、残したい確率が全てゼロに丸められてから割ることになります。実装では先にスコアを隠すほうが安全です。
+:::
+
+```{python}
+#| include: false
+torch.testing.assert_close(before[:, 0], torch.full_like(last, .33023845))
+assert torch.all(after[:, 2] == 0) and torch.all(after[:, 0].diff() < 0)
+assert abs(after[40].sum().item() - .86) < .001
+```
+
 次はヘッドを二つに増やし、混ぜた後にも重みを使った計算を加えます。モデル全体を通した後でも、同じ検査に通るでしょうか？

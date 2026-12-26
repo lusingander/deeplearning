@@ -110,12 +110,12 @@ vocab = "猫犬が鳴く走る眠朝夜。"
 V = len(vocab)
 
 class TinyLM(nn.Module):
-    def __init__(self):
+    def __init__(self, heads=2):
         super().__init__()
         self.token = nn.Embedding(V, 8)
         self.position = nn.Embedding(5, 8)
         self.norm1 = nn.LayerNorm(8)
-        self.attn = nn.MultiheadAttention(8, 2, batch_first=True)
+        self.attn = nn.MultiheadAttention(8, heads, batch_first=True)
         self.norm2 = nn.LayerNorm(8)
         self.ff = nn.Sequential(nn.Linear(8, 16), nn.ReLU(),
                                 nn.Linear(16, 8))
@@ -172,6 +172,57 @@ Attention の4組は Q、K、V と、連結した結果を変換する出力用�
 
 今回は一つの列の続きを予測する **デコーダー型** です。別の文を読むエンコーダーと、その出力を参照する部分を省きました。正規化の位置も、原論文の残差を足した後から、ここでは各計算の前に移しています。
 :::
+
+## 比較実験　8成分を何ヘッドに分けるか
+
+図の中央を上から下へたどってください。途中で左へ分かれた赤い線は、正規化する前の値を足し算まで運びます。青い経路の途中では幅が変わっても、二つの「＋」に戻るときには8成分です。
+
+![2ヘッドのときの順伝播。図の数字は文の数、位置数、特徴数の順。](figures/block.svg){fig-alt="文字と位置を足した後、正規化とAttentionを通る経路と入力をそのまま渡す経路を加算し、次のFFNでも同様に加算する。最後に8成分から11クラスへ変換する。" width=450px}
+
+各ヘッドの幅を変えると、足し算ができるだけでなく、最後のロジットまで同じになるでしょうか。上の `TinyLM` の `heads` を1、2、4に切り替えます。`load_state_dict` は基準の2ヘッドのモデルから学習する数を全てコピーします。つまり変えるのは **同じ8成分を何組に分けて Attention を計算するか** だけです。
+
+```{python}
+#| code-fold: true
+#| code-summary: "同じ重みでヘッド数を変える（最初のコードに続けて実行）"
+@torch.no_grad()
+def regroup(heads):
+    trial = TinyLM(heads=heads)
+    trial.load_state_dict(net.state_dict())
+    count = sum(p.numel() for p in trial.parameters())
+    # 文とクラスの軸で最大を取り、位置ごとに一つずつ残す
+    differences = (trial(ids) - scores).abs().amax(dim=(0, 2))
+    return count, differences
+
+for heads in [1, 2, 4]:
+    count, differences = regroup(heads)
+    print(heads, count, *[round(d.item(), 4) for d in differences])
+```
+
+左からヘッド数、学習する数の個数、各位置でのロジットの最大絶対差です。どれも843個ですが、2文字目以降には違いが出ます。1ヘッドなら8成分の内積に対して1回、4ヘッドなら別々の2成分の内積に対して4回、配分を決めるからです。これは未学習の重みでの計算の違いです。予測の優劣まではわかりません。
+
+### 演習　最初の位置だけが同じ理由
+
+1. 1文字目の差は、なぜどのヘッド数でもほぼゼロでしょうか。因果マスクを外しても同じ理由が使えますか。
+2. 8ヘッドに変更した場合の、1ヘッドの幅と、2文全体で作る重みの表の要素数を求めてください。マスクで隠す欄も数えます。
+
+::: {.callout-tip collapse="true" title="解答1　選べる位置を数える"}
+先頭から見えるのは自分だけで、どのヘッドでも重みは1です。分割した V をそのまま連結し直すので、同じ出力用の行列に同じ値が入ります。マスクを外すと1文字目からも3か所を選べるため、この理由は使えません。
+:::
+
+::: {.callout-tip collapse="true" title="解答2　学習する数と一時的な表を分ける"}
+幅は $8/8=1$、重みの表は $2\times8\times3\times3=144$ 要素分です。`regroup(8)[0]` で調べると学習する数は843個のままです。144は計算上の表の大きさで、実装が全要素を一度にメモリへ置くとは限りません。
+:::
+
+```{python}
+#| include: false
+for heads in [1, 2, 4, 8]:
+    count, diff = regroup(heads)
+    assert count == 843 and diff[0] < 1e-5
+    if heads == 2:
+        assert diff.max() < 1e-5
+    else:
+        assert diff[1:].max() > 1e-4
+```
 
 ## 全文を渡す場合と途中で切る場合
 
