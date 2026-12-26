@@ -214,7 +214,7 @@ def trace(weight):
     inputs, _, prob, error = forward(trial)
     ds = prob - 1
     dh1 = v[0] * ds
-    da1 = dh1 * (inputs[0] > 0)
+    da1 = dh1 if inputs[0] > 0 else 0.0
     return np.array([error, ds, dh1, da1, x[0] * da1])
 
 print("  L     ds    dh1   da1   dw")
@@ -230,7 +230,7 @@ for weight in [1, -1]:
 2. `w = -1` のままでも、出力のバイアスだけは更新できるでしょうか。学習率0.1で更新した値を求めてください。
 
 ::: {.callout-tip collapse="true" title="解答1　角での判定を読む"}
-`inputs[0] > 0` は0で偽なので、コードはこの地点での傾きとして0を使います。`trace(0)[-1]` は0です。左右の微分が一致したという意味ではありません。
+`inputs[0] > 0` は0で偽なので、`else 0.0` の側を使います。`trace(0)[-1]` は0です。左右の微分が一致したという意味ではありません。
 :::
 
 ::: {.callout-tip collapse="true" title="解答2　ReLU を通らない経路をたどる"}
